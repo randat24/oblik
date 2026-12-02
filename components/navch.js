@@ -1176,7 +1176,7 @@ function MultQuick({ tile, onBack, onDone }) {
     setPicked(null);
     setState('ask');
     started.current = Date.now();
-  }, [i]);
+  }, [i, cur, tile.table]);
 
   if (!queue.length) {
     return <div className="h-empty">Нема чого повторювати. <button className="h-link" onClick={onBack}>Назад</button></div>;
@@ -1318,6 +1318,9 @@ function MultArcade({ prog, best, bestScore, onBack, onDone }) {
       if (rest <= 0) { clearInterval(t); miss(null); }
     }, 100);
     return () => clearInterval(t);
+    // `miss` навмисно поза залежностями: вона нова на кожному рендері, і
+    // годинник перезапускався б щодесяту частку секунди, так і не дійшовши до нуля
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, q]);
 
   if (!q) {

@@ -970,14 +970,18 @@ function CommandPalette({ commands, onClose }) {
   const [sel, setSel] = useState(0);
   const listRef = useRef(null);
 
-  const s = q.trim().toLowerCase();
-  const cmds = commands.filter((c) => !c.query);
-  const searchCmd = commands.find((c) => c.query);
-  const hits = s ? cmds.filter((c) => c.label.toLowerCase().includes(s)) : cmds;
-  // «Шукати» йде останнім: коли назва команди збіглася, Enter має спрацювати саме на ній
-  const list = s && searchCmd
-    ? [...hits, { ...searchCmd, label: `Шукати: «${q.trim()}»`, run: () => searchCmd.run(q.trim()) }]
-    : hits;
+  // список рахується лише при зміні пошуку чи команд; обробник клавіш
+  // нижче все одно перепідписується на кожну стрілку (у залежностях `sel`)
+  const list = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    const cmds = commands.filter((c) => !c.query);
+    const searchCmd = commands.find((c) => c.query);
+    const hits = s ? cmds.filter((c) => c.label.toLowerCase().includes(s)) : cmds;
+    // «Шукати» йде останнім: коли назва команди збіглася, Enter має спрацювати саме на ній
+    return s && searchCmd
+      ? [...hits, { ...searchCmd, label: `Шукати: «${q.trim()}»`, run: () => searchCmd.run(q.trim()) }]
+      : hits;
+  }, [q, commands]);
 
   useEffect(() => { setSel(0); }, [q]);
 

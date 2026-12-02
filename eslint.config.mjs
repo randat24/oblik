@@ -92,6 +92,6 @@ export default [
      * Лінтувати його означає щоразу отримувати сотню зауважень до того,
      * чого ми не писали.
      */
-    ignores: ['.next/**', 'node_modules/**', 'public/vendor/**'],
+    ignores: ['.next/**', 'node_modules/**', 'public/vendor/**', '.claude/**'],
   },
 ];
