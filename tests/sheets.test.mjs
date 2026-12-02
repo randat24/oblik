@@ -13,7 +13,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { fromSerial, todayStr, findColumns, sheetConfig } from '../lib/sheets.js';
+import { fromSerial, todayStr, findColumns, sheetConfig, cellInput } from '../lib/sheets.js';
 
 /* ── дати ──────────────────────────────────────────────────────────────── */
 
@@ -142,4 +142,35 @@ test('лист іншого виду не підходить: відомість
 test('порожня чи відсутня назва — null, а не падіння', () => {
   assert.equal(sheetConfig(undefined, 'items'), null);
   assert.equal(sheetConfig('', 'items'), null);
+});
+
+/* ── формули з поля вводу ──────────────────────────────────────────────── */
+
+/*
+ * Запис USER_ENTERED тлумачить «=…» як формулу, а читання повертає вже
+ * пораховане. Тож формула в полі предмета читала будь-який лист тієї ж
+ * таблиці — «Журнал», особисті листи — повз перевірку `sheetConfig`.
+ */
+
+test('текст із «=» записується як текст, а не формула', () => {
+  assert.equal(cellInput("=TEXTJOIN(\";\";1;'Журнал'!A:H)"), "'=TEXTJOIN(\";\";1;'Журнал'!A:H)");
+});
+
+test('текст із «+», «-» чи «@» теж не стає формулою', () => {
+  assert.equal(cellInput('+IMPORTXML("http://x")'), "'+IMPORTXML(\"http://x\")");
+  assert.equal(cellInput('-A1'), "'-A1");
+  assert.equal(cellInput('@x'), "'@x");
+});
+
+test('числа зі знаком лишаються числами', () => {
+  assert.equal(cellInput('-5'), '-5');
+  assert.equal(cellInput('+380501234567'), '+380501234567');
+  assert.equal(cellInput('-1,5'), '-1,5');
+});
+
+test('звичайний текст, дати й не-рядки не змінюються', () => {
+  assert.equal(cellInput('Рація'), 'Рація');
+  assert.equal(cellInput('04.08.2026'), '04.08.2026');
+  assert.equal(cellInput(5), 5);
+  assert.equal(cellInput(''), '');
 });
