@@ -134,3 +134,16 @@ test('zip-бомба з нульовим розміром у каталозі н
   buf.writeUInt32LE(0, at + 24);
   assert.throws(() => unzip(buf), /завеликий/);
 });
+
+/*
+ * Регулярка з `[\s\S]*?<\/row>` на тегах без закриття працювала квадратично:
+ * файл менший за кілобайт із сотнями тисяч `<row>` вішав запит імпорту.
+ */
+test('xlsx: сотні тисяч незакритих тегів не вішають розбір', () => {
+  const tags = (t) => `<${t}>`.repeat(200000);
+  const buf = book({ shared: ['x'], rows: `<row r="1"><c r="A1" t="s"><v>0</v></c></row>${tags('row')}<row><c>${tags('c')}${tags('v')}` });
+  const started = Date.now();
+  const [s] = readXlsx(buf).sheets;
+  assert.ok(Date.now() - started < 1000, `розбір тривав ${Date.now() - started} мс`);
+  assert.deepEqual(s.rows[0], ['x']);
+});
