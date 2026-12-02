@@ -1,8 +1,8 @@
 import { google } from 'googleapis';
-import { withAuth } from '../../../lib/auth';
+import { withAuth, parseCookies, sameSecret } from '../../../lib/auth';
 import { getOAuthClient, oauthConfigured } from '../../../lib/googleAuth';
 import { PHOTO_FOLDER_NAME } from '../../../lib/drive';
-import { redirectUri } from './start';
+import { redirectUri, STATE_COOKIE } from './start';
 
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) =>
@@ -44,6 +44,14 @@ export default withAuth(async (req, res) => {
   if (!code) {
     return res.status(400).send(page('Немає коду',
       '<h1>Немає коду</h1><p class="err">Почніть з <code>/api/oauth/start</code>.</p>'));
+  }
+
+  // код має прийти з тієї авторизації, яку почали саме в цьому браузері
+  const expected = parseCookies(req)[STATE_COOKIE] || '';
+  res.setHeader('Set-Cookie', `${STATE_COOKIE}=; Path=/api/oauth; HttpOnly; SameSite=Lax; Max-Age=0; Secure`);
+  if (!expected || !sameSecret(String(req.query.state || ''), expected)) {
+    return res.status(400).send(page('Посилання недійсне',
+      '<h1>Посилання недійсне</h1><p class="err">Почніть заново з <code>/api/oauth/start</code>.</p>'));
   }
 
   try {
@@ -95,4 +103,4 @@ export default withAuth(async (req, res) => {
       <p>Найчастіша причина — адреса перенаправлення не збігається з тією, що вказана
       в OAuth-клієнті. Має бути рівно: <code>${esc(redirectUri(req))}</code></p>`));
   }
-});
+}, { adminOnly: true });
