@@ -1120,7 +1120,6 @@ label {
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 
 /* Облік: чи числиться річ за документами */
-.chip-acct.on { background: var(--green-dim); border-color: var(--green); color: var(--green); }
 .pill.acct-on { color: var(--green); }
 .pill.acct-off { color: var(--gray); }
 .pill.acct-none { color: var(--muted); border-style: dashed; }
@@ -1470,7 +1469,6 @@ textarea.ghost:focus { border-color: var(--amber); background: var(--panel-3); o
 .sd-group-s { font-size: var(--fs-xs); color: var(--muted); }
 .sd-group-s b { color: var(--text); }
 
-.btn-group.on { border-color: var(--amber); color: var(--amber); background: var(--panel-2); }
 
 /* Комплектність позиції на Рибаківці */
 .kit-off {
@@ -4752,9 +4750,6 @@ body {
   background: var(--ob-elevated); border-color: var(--ob-control-line); color: var(--ob-text);
 }
 .btn-2:hover { background: var(--ob-hover); }
-.btn-group.on {
-  background: var(--ob-accent-bg); border-color: var(--ob-accent); color: var(--ob-accent);
-}
 
 /* ---- Заголовок сторінки ---- */
 .page-head {
@@ -5590,15 +5585,11 @@ a.nav-item { text-decoration: none; }
 @media (min-width: 721px) {
   /* чипи — окремий рядок під пошуком і кнопками, а не посеред них:
      інакше одна кнопка лишалась сама в першому рядку, решта падала в другий */
-  .toolbar > .tb-chips { flex: 1 1 100%; order: 2; margin: 0; }
   .stat { padding: 16px 16px 16px; }
   .stat-v { margin-top: 12px; font-size: var(--fs-xl); }
   .stat-s { margin-top: 12px; }
 }
 @media (max-width: 720px) {
-  .toolbar > .tb-chips { flex: 1 1 100%; order: 2; margin-top: 0; margin-bottom: 0; }
-  .toolbar > .tb-chips ~ * { order: 3; }
-  .toolbar .btn-group { flex: 1 1 auto; }
 }
 
 /* Рядки картки: підпис і значення на одній осі, однакової висоти.
@@ -5695,7 +5686,7 @@ button, input, select, textarea { font-family: var(--ob-font); }
   background: var(--ob-danger-bg); border-color: var(--ob-danger); color: var(--ob-danger);
 }
 .act-issue, .act-return, .act-qr, .act-accept { color: var(--ob-text); border-color: var(--ob-line); }
-.btn-group.on, .act-btn.on { background: var(--ob-accent-bg); border-color: var(--ob-accent); color: var(--ob-accent); }
+.act-btn.on { background: var(--ob-accent-bg); border-color: var(--ob-accent); color: var(--ob-accent); }
 button:active:not(:disabled) { opacity: .85; }
 
 input[type="text"]:not(.ghost), input[type="number"]:not(.ghost), input[type="password"], input[type="search"],
@@ -6016,6 +6007,24 @@ select.pill { border: 1px solid var(--ob-line); border-radius: var(--r); backgro
 
 /* Поле у фокусі піднімається над сусідами й ховало лупу з хрестиком */
 .search-wrap .search-icon, .search-wrap .search-clear { z-index: 3; }
+
+/* Один рядок над списком: фільтри, вигляд, експорт. Решта — у вікні */
+.fbar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-bottom: 12px; }
+.fbar-open { margin-right: auto; padding: 0 16px; font-size: var(--fs-sm); }
+.fbar-open b { font-weight: 600; }
+.fbar .icon-btn { background: var(--ob-elevated); border-color: var(--ob-line); color: var(--ob-text); }
+.fbar .vtoggle, .fbar .fbar-open { flex: none; }
+.fbar .vtoggle button { display: grid; place-items: center; width: 44px; min-height: 42px; padding: 0; }
+.fbar-on .chip { gap: 8px; }
+.fgroup { margin-bottom: 16px; }
+.fgroup h3 { margin: 0 0 8px; font-size: var(--fs-sm); line-height: var(--lh-sm); font-weight: 500; color: var(--ob-secondary); }
+.fgroup .chips { margin: 0; }
+
+.box-b { display: inline-grid; place-items: center; padding: 0; }
+
+/* Дії картки: іконка й слово; кошик — сама іконка, бо далі питає вікно */
+.actions .act-btn { flex: 1 1 auto; }
+.actions .act-ico { flex: 0 0 44px; width: 44px; padding: 0; }
 
 /* Модалка: кнопки не тікають під прокрутку, а лишаються внизу видимими */
 .modal-actions {

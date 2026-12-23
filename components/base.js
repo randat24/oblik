@@ -512,8 +512,10 @@ export function useViewMode() {
 export function ViewToggle({ mode, onChange }) {
   return (
     <div className="vtoggle" role="group" aria-label="Вигляд списку">
-      <button className={mode === 'cards' ? 'on' : ''} onClick={() => onChange('cards')}>Картки</button>
-      <button className={mode === 'table' ? 'on' : ''} onClick={() => onChange('table')}>Таблиця</button>
+      <button type="button" className={mode === 'cards' ? 'on' : ''} aria-pressed={mode === 'cards'}
+        aria-label="Картки" title="Картки" onClick={() => onChange('cards')}><Icon name="grid" /></button>
+      <button type="button" className={mode === 'table' ? 'on' : ''} aria-pressed={mode === 'table'}
+        aria-label="Таблиця" title="Таблиця" onClick={() => onChange('table')}><Icon name="table" /></button>
     </div>
   );
 }

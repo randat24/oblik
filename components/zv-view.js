@@ -10,6 +10,7 @@
  * Правила обліку — у `lib/zv.js`; тут лише екран. Ззовні розділ бере тільки
  * спільну абетку з `components/base`.
  */
+import { Icon } from './icons';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   api, LoadState, Modal, SearchBox, Stat, Combo, Totals, useToast, saveFailed, plural,
@@ -301,9 +302,9 @@ function PosCard({ p, q, onMove, onEdit, onHistory }) {
       </div>
 
       <div className="actions zv-acts">
-        <button type="button" className="act-btn act-lost" disabled={p.onHand <= 0} onClick={() => onMove('writeoff')}>Списати</button>
-        <button type="button" className="act-btn" disabled={p.onHand <= 0} onClick={() => onMove('pbd')}>ПБД</button>
-        <button type="button" className="act-btn act-issue" onClick={() => onMove('receive')}>Надійшло</button>
+        <button type="button" className="act-btn act-lost" disabled={p.onHand <= 0} onClick={() => onMove('writeoff')}><Icon name="minus" />Списати</button>
+        <button type="button" className="act-btn" disabled={p.onHand <= 0} onClick={() => onMove('pbd')}><Icon name="check" />ПБД</button>
+        <button type="button" className="act-btn act-issue" onClick={() => onMove('receive')}><Icon name="in" />Надійшло</button>
         <button type="button" className="act-btn" aria-expanded={open} onClick={() => setMore(!open)}>
           {open ? 'Менше' : 'Ще'}
         </button>
@@ -330,9 +331,9 @@ function PosCard({ p, q, onMove, onEdit, onHistory }) {
           </div>
           {p.note && <Note text={p.note} />}
           <div className="actions zv-acts">
-            <button type="button" className="act-btn" onClick={() => onMove('relocate')}>Перемістити</button>
-            <button type="button" className="act-btn" onClick={onEdit}>Правка</button>
-            <button type="button" className="act-btn" onClick={onHistory}>Історія</button>
+            <button type="button" className="act-btn" onClick={() => onMove('relocate')}><Icon name="swap" />Перемістити</button>
+            <button type="button" className="act-btn" onClick={onEdit}><Icon name="pen" />Правка</button>
+            <button type="button" className="act-btn" onClick={onHistory}><Icon name="clock" />Історія</button>
           </div>
         </div>
       )}
