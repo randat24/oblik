@@ -6,35 +6,30 @@
  * окремі вкладки з довгими формами.
  */
 import { useEffect } from 'react';
+import { Icon } from './icons';
 
-const svg = (children, size = 22) => (
-  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor"
-    strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    {children}
-  </svg>
-);
-
-export const IcoHome = ({ size }) => svg(<><path d="M4 11 12 4l8 7" /><path d="M6 10v9h12v-9" /></>, size);
-export const IcoLog = ({ size }) => svg(<><path d="M8 6h12M8 12h12M8 18h12" /><circle cx="4" cy="6" r="1" /><circle cx="4" cy="12" r="1" /><circle cx="4" cy="18" r="1" /></>, size);
-export const IcoChart = ({ size }) => svg(<><path d="M5 20V10M12 20V4M19 20v-7" /></>, size);
-export const IcoPeople = ({ size }) => svg(<><circle cx="9" cy="8" r="3.2" /><path d="M3 20c0-3.4 2.7-5.5 6-5.5s6 2.1 6 5.5" /><circle cx="17" cy="9" r="2.4" /><path d="M16.5 14.6c2.6 0 4.5 1.6 4.5 4.4" /></>, size);
-export const IcoPlus = ({ size }) => svg(<path d="M12 5v14M5 12h14" />, size);
-export const IcoCart = ({ size }) => svg(<><path d="M3 4h2.5l2 11h10l2-8H7" /><circle cx="9.5" cy="19" r="1.3" /><circle cx="16.5" cy="19" r="1.3" /></>, size);
-export const IcoIn = ({ size }) => svg(<><path d="M12 4v11M7 10l5 5 5-5" /><path d="M5 20h14" /></>, size);
-export const IcoOut = ({ size }) => svg(<><path d="M12 16V5M7 10l5-5 5 5" /><path d="M5 20h14" /></>, size);
-export const IcoSwap = ({ size }) => svg(<><path d="M5 8h13l-3-3M19 16H6l3 3" /></>, size);
-export const IcoSafe = ({ size }) => svg(<><rect x="4" y="5" width="16" height="14" rx="2" /><circle cx="12" cy="12" r="3" /><path d="M12 9v1M12 14v1" /></>, size);
-export const IcoTune = ({ size }) => svg(<><path d="M5 8h14M5 16h14" /><circle cx="9" cy="8" r="2" /><circle cx="15" cy="16" r="2" /></>, size);
-export const IcoBack = ({ size }) => svg(<path d="M14 6l-6 6 6 6" />, size);
-export const IcoClose = ({ size }) => svg(<path d="M6 6l12 12M18 6 6 18" />, size);
+/* Малюнки спільні з рештою застосунку; назви лишились, бо ними підписані види операцій */
+export const IcoHome = ({ size }) => <Icon name="home" size={size} />;
+export const IcoLog = ({ size }) => <Icon name="book" size={size} />;
+export const IcoChart = ({ size }) => <Icon name="chart" size={size} />;
+export const IcoPeople = ({ size }) => <Icon name="users" size={size} />;
+export const IcoPlus = ({ size }) => <Icon name="plus" size={size} />;
+export const IcoCart = ({ size }) => <Icon name="cart" size={size} />;
+export const IcoIn = ({ size }) => <Icon name="in" size={size} />;
+export const IcoOut = ({ size }) => <Icon name="out" size={size} />;
+export const IcoSwap = ({ size }) => <Icon name="swap" size={size} />;
+export const IcoSafe = ({ size }) => <Icon name="wallet" size={size} />;
+export const IcoTune = ({ size }) => <Icon name="gear" size={size} />;
+export const IcoBack = ({ size }) => <Icon name="back" size={size} />;
+export const IcoClose = ({ size }) => <Icon name="x" size={size} />;
 
 /** Відтінки аватарів: той самий порядок, що й у зведенні, щоб людина мала один колір скрізь */
 export const HUES = [152, 28, 262, 205, 340, 48];
 export const hueOf = (m, i = 0) => HUES[(m && m.order ? m.order - 1 : i) % HUES.length];
 
-export function Avatar({ m, i = 0, size = 36 }) {
+export function Avatar({ m, size = 36 }) {
   return (
-    <span className="fund-ava" style={{ '--h': hueOf(m, i), width: size, height: size, fontSize: size * 0.42 }}>
+    <span className="fund-ava" style={{ width: size, height: size }}>
       {(m?.name || '?').slice(0, 1)}
     </span>
   );
@@ -45,9 +40,9 @@ export function Avatar({ m, i = 0, size = 36 }) {
  * Гостю кнопки немає: він лише дивиться.
  */
 export function BottomNav({ tab, onTab, canEdit, onAdd }) {
-  const item = (k, label, Icon) => (
-    <button key={k} type="button" className={'fund-nav-i' + (tab === k ? ' on' : '')} onClick={() => onTab(k)}>
-      <Icon size={22} /><span>{label}</span>
+  const item = (k, label, Ico) => (
+    <button key={k} type="button" className={'fund-nav-i' + (tab === k ? ' on' : '')} aria-current={tab === k ? 'page' : undefined} onClick={() => onTab(k)}>
+      <Ico size={20} /><span>{label}</span>
     </button>
   );
   return (
@@ -56,8 +51,8 @@ export function BottomNav({ tab, onTab, canEdit, onAdd }) {
         {item('sum', 'Зведення', IcoHome)}
         {item('log', 'Журнал', IcoLog)}
         {canEdit && (
-          <button type="button" className="fund-nav-add" onClick={onAdd} aria-label="Нова операція">
-            <IcoPlus size={26} />
+          <button type="button" className="fund-nav-i fund-nav-add" onClick={onAdd} aria-label="Додати операцію">
+            <IcoPlus size={20} /><span>Додати</span>
           </button>
         )}
         {item('rep', 'Звіти', IcoChart)}

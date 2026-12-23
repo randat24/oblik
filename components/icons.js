@@ -1,134 +1,70 @@
 /**
- * Іконки категорій майна.
+ * Іконки застосунку — один набір (Lucide, ліцензія ISC): квадрат 24×24,
+ * контур `currentColor` 1.75, показуємо по 20 px.
  *
  * Малюнок на рядку — це не прикраса: у переліку з десяти вкладок назва
  * «Тепловізори» і назва «Теплаки» читаються однаково швидко лише тоді,
  * коли поруч стоїть різна пляма. Тому кожна категорія має свій силует,
  * а не спільний ящик.
  *
- * Усі іконки одного набору: квадрат 20×20, контур `currentColor`
- * завтовшки 1.6, без заливки. Так вони лягають і в бічне меню, і в
- * таблицю, і в картку, і скрізь успадковують колір тексту.
+ * Набір лежить тут, а не пакетом: потрібно кілька десятків малюнків, а не
+ * півтори тисячі. Емодзі замість іконок не беремо: у кожній системі вони інші.
  */
+const PATHS = {
+  home: <><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></>,
+  search: <><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></>,
+  scan: <><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></>,
+  check: <><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></>,
+  menu: <><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></>,
+  truck: <><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></>,
+  alert: <><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></>,
+  chev: <><path d="m9 18 6-6-6-6"/></>,
+  box: <><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="M3.3 7 12 12l8.7-5"/></>,
+  radio: <><circle cx="12" cy="12" r="2"/><path d="M4.93 19.07a10 10 0 0 1 0-14.14"/><path d="M7.76 16.24a6 6 0 0 1 0-8.49"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></>,
+  eye: <><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></>,
+  therm: <><path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/></>,
+  arch: <><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></>,
+  in: <><path d="M12 17V3"/><path d="m6 11 6 6 6-6"/><path d="M19 21H5"/></>,
+  out: <><path d="m18 9-6-6-6 6"/><path d="M12 3v14"/><path d="M5 21h14"/></>,
+  plus: <><path d="M5 12h14"/><path d="M12 5v14"/></>,
+  x: <><path d="M18 6 6 18"/><path d="m6 6 12 12"/></>,
+  lock: <><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></>,
+  cup: <><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></>,
+  ok: <><path d="M20 6 9 17l-5-5"/></>,
+  off: <><path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/></>,
+  clock: <><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></>,
+  trash: <><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></>,
+  retry: <><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></>,
+  users: <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><circle cx="9" cy="7" r="4"/></>,
+  wallet: <><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></>,
+  inbox: <><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></>,
+  chart: <><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></>,
+  back: <><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></>,
+  down: <><path d="m6 9 6 6 6-6"/></>,
+  left: <><path d="m15 18-6-6 6-6"/></>,
+  pill: <><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></>,
+  book: <><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></>,
+  code: <><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></>,
+  sun: <><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></>,
+  swap: <><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></>,
+  pen: <><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/></>,
+  gear: <><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></>,
+  cal: <><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></>,
+  cart: <><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></>,
+  minus: <><path d="M5 12h14"/></>,
+  copy: <><rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></>,
+  cam: <><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></>,
+  car: <><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></>,
+  plane: <><path d="M22 2 15 22l-4-9-9-4Z"/><path d="M22 2 11 13"/></>,
+  tablet: <><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M12 18h.01"/></>,
+  dashed: <><path d="M10.1 2.182a10 10 0 0 1 3.8 0"/><path d="M13.9 21.818a10 10 0 0 1-3.8 0"/><path d="M17.609 3.721a10 10 0 0 1 2.69 2.7"/><path d="M2.182 13.9a10 10 0 0 1 0-3.8"/><path d="M20.279 17.609a10 10 0 0 1-2.7 2.69"/><path d="M21.818 10.1a10 10 0 0 1 0 3.8"/><path d="M3.721 6.391a10 10 0 0 1 2.7-2.69"/><path d="M6.391 20.279a10 10 0 0 1-2.69-2.7"/></>,
+  moon: <><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></>,
+};
 
-const base = (size) => ({
-  className: 'ico',
-  viewBox: '0 0 20 20',
-  width: size,
-  height: size,
-  fill: 'none',
-  stroke: 'currentColor',
-  strokeWidth: 1.6,
-  strokeLinecap: 'round',
-  strokeLinejoin: 'round',
-  'aria-hidden': true,
-});
-
-/* Радейка: корпус, антена збоку, решітка динаміка */
-export const IconRadio = ({ size = 18 }) => (
-  <svg {...base(size)}>
-    <rect x="5.4" y="6.2" width="9.2" height="11.4" rx="1.8" />
-    <path d="M13.2 6.2V3.4" />
-    <path d="M7.8 9.2h4.4M7.8 11.6h4.4" />
-    <circle cx="10" cy="14.8" r="1.4" />
-  </svg>
-);
-
-/* ПНВ: два окуляри з перемичкою і кріпленням на голову */
-export const IconNvg = ({ size = 18 }) => (
-  <svg {...base(size)}>
-    <circle cx="6.4" cy="11.6" r="3.1" />
-    <circle cx="13.6" cy="11.6" r="3.1" />
-    <path d="M9.5 11.6h1" />
-    <path d="M4.2 8.4V6.1h11.6v2.3" />
-  </svg>
-);
-
-/* Тепловізор: труба з лінзою і хвилі тепла */
-export const IconThermal = ({ size = 18 }) => (
-  <svg {...base(size)}>
-    <rect x="2.6" y="7.4" width="9" height="6.4" rx="1.6" />
-    <circle cx="7.1" cy="10.6" r="1.7" />
-    <path d="M14.2 7.6c1.1 1.6 1.1 4.4 0 6M16.8 5.8c1.8 2.6 1.8 6.8 0 9.4" />
-  </svg>
-);
-
-/* Автомобільне майно: силует авто */
-export const IconCar = ({ size = 18 }) => (
-  <svg {...base(size)}>
-    <path d="M2.8 13.4v-2.1l1.7-4a1.4 1.4 0 0 1 1.3-.9h8.4a1.4 1.4 0 0 1 1.3.9l1.7 4v2.1" />
-    <path d="M2.8 13.4h14.4v2.2H2.8z" />
-    <path d="M4.6 11.3h10.8" />
-    <path d="M5.6 15.6v1.1M14.4 15.6v1.1" />
-  </svg>
-);
-
-/* Дрон: рама-хрест і чотири гвинти */
-export const IconDrone = ({ size = 18 }) => (
-  <svg {...base(size)}>
-    <rect x="7.6" y="7.6" width="4.8" height="4.8" rx="1.2" />
-    <path d="M7.6 7.6 5.2 5.2M12.4 7.6l2.4-2.4M7.6 12.4l-2.4 2.4M12.4 12.4l2.4 2.4" />
-    <circle cx="4.2" cy="4.2" r="1.7" />
-    <circle cx="15.8" cy="4.2" r="1.7" />
-    <circle cx="4.2" cy="15.8" r="1.7" />
-    <circle cx="15.8" cy="15.8" r="1.7" />
-  </svg>
-);
-
-/* Кропива: планшет із позначками на мапі */
-export const IconTablet = ({ size = 18 }) => (
-  <svg {...base(size)}>
-    <rect x="3.6" y="2.8" width="12.8" height="14.4" rx="1.8" />
-    <path d="M6.4 9.6 9 7.2l2.4 2.2 2.2-2" />
-    <circle cx="6.6" cy="13.4" r="1" />
-    <circle cx="12.6" cy="13.4" r="1" />
-  </svg>
-);
-
-/* Майно роти: книга обліку */
-export const IconLedger = ({ size = 18 }) => (
-  <svg {...base(size)}>
-    <path d="M4.2 4.2a1.6 1.6 0 0 1 1.6-1.6h9.2a.8.8 0 0 1 .8.8v12.4a.8.8 0 0 1-.8.8H5.8a1.6 1.6 0 0 1-1.6-1.6z" />
-    <path d="M4.2 14.2a1.6 1.6 0 0 1 1.6-1.6h10" />
-    <path d="M7.4 6.2h5.2M7.4 9h3.4" />
-  </svg>
-);
-
-/* Склад Рибаківки: стелаж із коробками */
-export const IconShelf = ({ size = 18 }) => (
-  <svg {...base(size)}>
-    <path d="M3 3.4v13.2M17 3.4v13.2" />
-    <path d="M3 9.4h14M3 15h14" />
-    <path d="M5.6 6.6h3.2v2.8H5.6zM11.2 5.2h3.2v4.2h-3.2z" />
-    <path d="M6.8 12.2h4v2.8h-4z" />
-  </svg>
-);
-
-/* Склад — ящики: два штабелі з перев'язкою, як на справжній коробці.
-   У дрібному розмірі два прямокутники читаються певніше, ніж ізометрія. */
-export const IconBoxes = ({ size = 18 }) => (
-  <svg {...base(size)}>
-    <rect x="2.6" y="10.4" width="6.8" height="6.2" rx="1" />
-    <rect x="10.6" y="10.4" width="6.8" height="6.2" rx="1" />
-    <rect x="6.6" y="3.4" width="6.8" height="6.2" rx="1" />
-    <path d="M6 10.4v2.2M14 10.4v2.2M10 3.4v2.2" />
-  </svg>
-);
-
-/* Майно не на обліку: ящик пунктиром — річ є, паперу на неї немає */
-export const IconUnlisted = ({ size = 18 }) => (
-  <svg {...base(size)} strokeDasharray="2.6 2.2">
-    <path d="M10 2.8 17 6.2v7.6L10 17.2 3 13.8V6.2z" />
-    <path d="M3 6.2 10 9.6l7-3.4" />
-  </svg>
-);
-
-/* Загальна іконка для вкладки, назви якої ми не знаємо наперед */
-export const IconBox = ({ size = 18 }) => (
-  <svg {...base(size)}>
-    <path d="M10 2.6 17 6v8l-7 3.4L3 14V6z" />
-    <path d="M3 6l7 3.4L17 6" />
-    <path d="M10 9.4v8" />
+export const Icon = ({ name, size = 20 }) => (
+  <svg className="ico" viewBox="0 0 24 24" width={size} height={size} fill="none"
+    stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {PATHS[name]}
   </svg>
 );
 
@@ -139,27 +75,20 @@ export const IconBox = ({ size = 18 }) => (
  * «Тепловізори», «тепловізор», «Тепловізори (нові)» дадуть ту саму іконку.
  */
 const BY_NAME = [
-  [['радей', 'рація', 'раці'], IconRadio],
-  [['пнв', 'нічн'], IconNvg],
-  [['тепл'], IconThermal],
-  [['автомоб', 'авто'], IconCar],
-  [['дрон', 'бпла'], IconDrone],
-  [['кропив'], IconTablet],
-  [['майно роти', 'рота'], IconLedger],
-  [['рибаків'], IconShelf],
-  [['не облік', 'не на обліку'], IconUnlisted],
-  [['склад'], IconBoxes],
+  [['радей', 'рація', 'раці'], 'radio'],
+  [['пнв', 'нічн'], 'eye'],
+  [['тепл'], 'therm'],
+  [['автомоб', 'авто'], 'car'],
+  [['дрон', 'бпла'], 'plane'],
+  [['кропив'], 'tablet'],
+  [['майно роти', 'рота'], 'book'],
+  [['рибаків'], 'box'],
+  [['не облік', 'не на обліку'], 'dashed'],
+  [['склад'], 'arch'],
 ];
 
-export function sheetIcon(name) {
+export function SheetIcon({ name, size = 20 }) {
   const v = (name || '').toLowerCase();
-  for (const [keys, Icon] of BY_NAME) {
-    if (keys.some((k) => v.includes(k))) return Icon;
-  }
-  return IconBox;
-}
-
-export function SheetIcon({ name, size = 18 }) {
-  const Icon = sheetIcon(name);
-  return <Icon size={size} />;
+  const hit = BY_NAME.find(([keys]) => keys.some((k) => v.includes(k)));
+  return <Icon name={hit ? hit[1] : 'box'} size={size} />;
 }

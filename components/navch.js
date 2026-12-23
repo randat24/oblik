@@ -57,6 +57,7 @@ import { FIELDS as PRACTICE_FIELDS, statsOf, freshIdeas } from '../lib/practice'
 import { REF_GROUPS, REF_CARDS, findCards } from '../lib/ref';
 import { TOURS, tourById } from '../lib/tour';
 import { api, today, stamp, num, plural, plur } from './util';
+import { Icon } from './icons';
 
 /*
  * Лічильник уроків для шапки сторінки.
@@ -353,7 +354,7 @@ export function MultTab({ data, reload, toast }) {
 
       {done > 0 && (
         <button className="h-mt-arcade" onClick={() => setView({ s: 'arcade' })}>
-          <span>🎮 Рівні</span>
+          <span>Рівні</span>
           <span className="h-mt-quiz-b">
             {num(data.goals?.arcadeBest)
               ? `${num(data.goals.arcadeBest)}-й рівень · рекорд ${num(data.goals?.arcadeScore)} очок`
@@ -379,7 +380,7 @@ export function MultTab({ data, reload, toast }) {
               <span className="h-mt-step-h">
                 <span className="h-mt-n">{pct === 100 ? '✓' : i + 1}</span>
                 <span className="h-mt-title">{l.title}</span>
-                <span className="h-mt-pct">{locked ? '🔒' : pct + '%'}</span>
+                <span className="h-mt-pct">{locked ? <Icon name="lock" size={16} /> : pct + '%'}</span>
               </span>
               <span className="h-mt-bar"><i style={{ width: pct + '%' }} /></span>
               <span className="h-mt-meta">
@@ -724,10 +725,10 @@ function MultDrill({ lesson, part, n, prog, onBack, onDone }) {
             // Зачіпка краща за обчислення: поки приклад рахують, його не
             // памʼятають. Якщо зачіпки немає — показуємо, як порахувати.
             const hook = hookFor(cur.key);
-            if (hook) return <div className="h-mt-fb-h">💡 {hook}</div>;
+            if (hook) return <div className="h-mt-fb-h">Підказка: {hook}</div>;
             if (lesson.kind === 'table' && cur.mode === 'mul') {
               const [x, y] = cur.key.split('×').map(Number);
-              return <div className="h-mt-fb-h">💡 {tipFor(lesson.table, x === lesson.table ? y : x)}</div>;
+              return <div className="h-mt-fb-h">Підказка: {tipFor(lesson.table, x === lesson.table ? y : x)}</div>;
             }
             return null;
           })()}
@@ -847,7 +848,7 @@ function VoiceToggle() {
         if (next) say('сім на вісім — пʼятдесят шість');
       }}
     >
-      {on ? '🔊 Голос увімкнено' : '🔇 Голос вимкнено'}
+      {on ? 'Голос увімкнено' : 'Голос вимкнено'}
       <span>
         {uk
           ? 'приклад звучить уголос — вухами таблиця вчиться краще'
@@ -1036,7 +1037,7 @@ function nextFrom(pool, runs, prevKey, need = RUN) {
 function MultWin({ lesson, onBack }) {
   return (
     <div className="h-mt-win">
-      <div className="h-mt-cup">🏆</div>
+      <div className="h-mt-cup"><Icon name="cup" size={32} /></div>
       <h2>{lesson.kind === 'table' ? `Таблиця на ${lesson.table} вивчена!` : lesson.title + ' — пройдено!'}</h2>
       <p>
         {lesson.kind === 'table'
@@ -1082,7 +1083,7 @@ function MultSpeed({ prog, items, onBack, onDone }) {
     const fastN = resRef.current.filter((r) => r.right && r.ms <= FAST_SEC * 1000).length;
     return (
       <div className="h-mt-win">
-        <div className="h-mt-cup">{fastN === resRef.current.length ? '⚡' : '⏱'}</div>
+        <div className="h-mt-cup"><Icon name={fastN === resRef.current.length ? 'cup' : 'clock'} size={32} /></div>
         <h2>{fastN} з {resRef.current.length} — швидко</h2>
         <p>
           Швидко — це до {FAST_SEC} секунд. Повільна правильна відповідь означає,
@@ -1131,7 +1132,7 @@ function MultSpeed({ prog, items, onBack, onDone }) {
           <div className="h-mt-fb-t">
             Не так. {cur.kind === 'pick' ? 'Правильно:' : 'Тут'} <b>{answerLabel(cur)}</b>
           </div>
-          {hookFor(cur.key) && <div className="h-mt-fb-h">💡 {hookFor(cur.key)}</div>}
+          {hookFor(cur.key) && <div className="h-mt-fb-h">Підказка: {hookFor(cur.key)}</div>}
           <button className="h-add" onClick={() => setI(i + 1)}>Далі →</button>
         </div>
       ) : cur.kind === 'pick' ? (
@@ -1188,7 +1189,7 @@ function MultQuick({ tile, onBack, onDone }) {
   if (i >= queue.length) {
     return (
       <div className="h-mt-win">
-        <div className="h-mt-cup">{bad === 0 ? '🏆' : ok >= queue.length - 2 ? '👍' : '🔁'}</div>
+        <div className="h-mt-cup"><Icon name={bad === 0 ? 'cup' : ok >= queue.length - 2 ? 'ok' : 'retry'} size={32} /></div>
         <h2>{ok} з {queue.length}</h2>
         <p>
           {bad === 0
@@ -1237,7 +1238,7 @@ function MultQuick({ tile, onBack, onDone }) {
       {state === 'wrong' && (
         <div className="h-mt-fb">
           <div className="h-mt-fb-t">Не так. Правильно: <b>{cur.answer}</b></div>
-          {hookFor(cur.key) && <div className="h-mt-fb-h">💡 {hookFor(cur.key)}</div>}
+          {hookFor(cur.key) && <div className="h-mt-fb-h">Підказка: {hookFor(cur.key)}</div>}
           <FactArray {...factOf(cur.key)} small />
           <button className="h-add" onClick={() => setI(i + 1)}>Далі →</button>
         </div>
@@ -1424,7 +1425,7 @@ function MultArcade({ prog, best, bestScore, onBack, onDone }) {
     });
     return (
       <div className="h-mt-win h-mt-over">
-        <div className="h-mt-cup">{sum.record ? '🏆' : '🎮'}</div>
+        <div className="h-mt-cup"><Icon name={sum.record ? 'cup' : 'ok'} size={32} /></div>
         <h2>{sum.score} {plur(sum.score, ['очко', 'очки', 'очок'])}</h2>
         <p>
           {sum.record
@@ -1452,7 +1453,7 @@ function MultArcade({ prog, best, bestScore, onBack, onDone }) {
   if (state === 'levelup') {
     return (
       <div className="h-mt-win">
-        <div className="h-mt-cup">{earned ? '🏅' : '⚡'}</div>
+        <div className="h-mt-cup"><Icon name={earned ? 'cup' : 'clock'} size={32} /></div>
         <h2>Рівень {lvl + 1}</h2>
         <p>
           {arcadeLevel(lvl + 1).seconds.toFixed(1)} с на відповідь
@@ -1560,7 +1561,7 @@ function MultArcade({ prog, best, bestScore, onBack, onDone }) {
           <div className="h-mt-fb-t">
             {typed ? 'Не так.' : 'Час вийшов.'} Правильно: <b>{answerLabel(q)}</b>
           </div>
-          {hookFor(q.key) && <div className="h-mt-fb-h">💡 {hookFor(q.key)}</div>}
+          {hookFor(q.key) && <div className="h-mt-fb-h">Підказка: {hookFor(q.key)}</div>}
           {lives > 0 && <button className="h-add" onClick={next}>Далі →</button>}
         </div>
       ) : q.kind === 'pick' && q.typed ? (
@@ -2720,7 +2721,7 @@ export function CodeTab({ data, reload, toast, jump, onJumped }) {
               onClick={() => !locked && setOpenId(l.id)}
               disabled={locked}
             >
-              <i className="cd-item-i">{done ? '✓' : locked ? '🔒' : i + 1}</i>
+              <i className="cd-item-i">{done ? '✓' : locked ? <Icon name="lock" size={16} /> : i + 1}</i>
               <span className="cd-item-b">
                 <b>{l.title}</b>
                 <em>{l.goal}</em>

@@ -11,25 +11,29 @@
  * в журналі змін і можна скасувати кнопкою «Повернути».
  */
 import { useState, useEffect, useCallback } from 'react';
-import { api, useToast } from './base';
+import { ask } from './ask';
+import { api, LoadState, useToast } from './base';
 
 export function DupesView({ setState, onOpen }) {
   const [data, setData] = useState(null);
   const [busy, setBusy] = useState('');
   const toast = useToast();
 
+  const [loadErr, setLoadErr] = useState(null);
   const load = useCallback(async () => {
     setState('завантаження…');
+    setLoadErr(null);
     try {
       setData(await api('/api/dupes'));
       setState('синхронізовано');
     } catch (e) {
+      setLoadErr(e);
       setState('помилка: ' + e.message);
     }
   }, [setState]);
   useEffect(() => { load(); }, [load]);
 
-  if (!data) return <div className="loading">Завантаження…</div>;
+  if (!data) return <LoadState err={loadErr} onRetry={load} />;
 
   const dismiss = async (g) => {
     setBusy(g.key);
@@ -49,7 +53,7 @@ export function DupesView({ setState, onOpen }) {
   };
 
   const remove = async (g, p) => {
-    if (!confirm(`Видалити рядок ${p.row} з листа «${p.sheet}»?\n\n${p.name || g.sn}`)) return;
+    if (!(await ask({ title: `Видалити рядок ${p.row}?`, text: `Лист «${p.sheet}», ${p.name || g.sn}. Одразу після видалення його можна повернути.` }))) return;
     setBusy(`${g.key}#${p.sheet}#${p.row}`);
     try {
       const d = await api('/api/item', { method: 'DELETE', body: { sheet: p.sheet, row: p.row } });
@@ -75,9 +79,9 @@ export function DupesView({ setState, onOpen }) {
   return (
     <>
       <div className="toolbar">
-        <h2 className="dup-title">Повтори між листами</h2>
+        <h2 className="sr-only">Повтори між листами</h2>
         <div className="spacer" />
-        <button className="btn" onClick={load}>Оновити</button>
+        <button className="btn btn-2" onClick={load}>Оновити</button>
       </div>
 
       <p className="dup-lead">

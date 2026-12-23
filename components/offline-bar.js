@@ -15,6 +15,8 @@ import { useState, useEffect, useRef } from 'react';
 import {
   startOffline, flushQueue, onOfflineChange, getState, takeDropped, takeResent, getQueue,
 } from '../lib/offline';
+import { cachedSince, onCached } from './cached';
+import { ask } from './ask';
 
 /*
  * Чому черга стоїть — словами й з дією, а не кодом помилки. Найчастіше це
@@ -54,7 +56,18 @@ function whenOf(t) {
   }
 }
 
+/** «сьогодні о 10:15» або «22.12 о 18:40» — коли збережено те, що на екрані */
+function savedWhen(t) {
+  const d = new Date(t);
+  const time = d.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
+  if (d.toDateString() === new Date().toDateString()) return `сьогодні о ${time}`;
+  return `${d.toLocaleDateString('uk-UA', { day: '2-digit', month: '2-digit' })} о ${time}`;
+}
+
 export function OfflineBar({ onSynced }) {
+  // час збереження того, що показано зі сховища телефона; 0 — усе з таблиці
+  const [saved, setSaved] = useState(0);
+  useEffect(() => { setSaved(cachedSince()); return onCached(() => setSaved(cachedSince())); }, []);
   const [st, setSt] = useState({ online: true, pending: 0, syncing: false, stopped: null });
   const [bad, setBad] = useState([]);
   // записи, що пішли не з першої спроби: могли задвоїтись
@@ -86,7 +99,7 @@ export function OfflineBar({ onSynced }) {
     wasPending.current = st.pending;
   }, [st.pending, st.online]);   // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (st.online && !st.pending && !bad.length && !again.length) return null;
+  if (st.online && !saved && !st.pending && !bad.length && !again.length) return null;
 
   const stopText = st.online && !st.syncing && st.pending > 0 ? STOP_TEXT[st.stopped] : null;
   const list = open ? (queue.length ? queue : getQueue()) : [];
@@ -96,7 +109,8 @@ export function OfflineBar({ onSynced }) {
       <div className="offline-row">
         <span className="offline-dot" />
         <span className="offline-text">
-          {!st.online && 'Немає звʼязку — працюємо офлайн'}
+          {!st.online && (saved ? `Немає звʼязку. Показано збережене ${savedWhen(saved)}.` : 'Немає звʼязку — працюємо офлайн')}
+          {st.online && saved > 0 && !st.pending && !bad.length && !again.length && `Показано збережене ${savedWhen(saved)}.`}
           {st.online && st.syncing && 'Надсилаємо відкладені записи…'}
           {st.online && !st.syncing && st.pending > 0 && (stopText || 'Є відкладені записи')}
           {st.online && !st.pending && bad.length > 0 && 'Частину записів сервер не прийняв'}
@@ -120,9 +134,12 @@ export function OfflineBar({ onSynced }) {
         {st.online && st.pending > 0 && !st.syncing && (
           <button className="offline-act" onClick={() => flushQueue()}>Надіслати</button>
         )}
+        {st.online && saved > 0 && !st.pending && (
+          <button className="offline-act" onClick={() => window.location.reload()}>Оновити</button>
+        )}
         {again.length > 0 && (
           <button className="offline-act" onClick={() => {
-            alert(again.map((e) => `${nameOf(e)} · ${whenOf(e.at)}`).join('\n'));
+            ask({ info: true, title: 'Надіслано повторно', text: again.map((e) => `${nameOf(e)} · ${whenOf(e.at)}`).join('\n') });
             setAgain([]);
           }}>
             Які саме
@@ -130,7 +147,7 @@ export function OfflineBar({ onSynced }) {
         )}
         {bad.length > 0 && (
           <button className="offline-act" onClick={() => {
-            alert(bad.map((b) => `${nameOf(b)}\n${b.error}`).join('\n\n'));
+            ask({ info: true, title: 'Сервер не прийняв', text: bad.map((b) => `${nameOf(b)}\n${b.error}`).join('\n\n') });
             setBad([]);
           }}>
             Показати {bad.length}

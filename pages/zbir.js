@@ -3,6 +3,7 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { parsePart, joinParts, STAGES } from '../lib/delivery';
 import { ToastHost, useToasts } from '../components/base';
+import { Icon } from '../components/icons';
 
 /**
  * Пункт збору.
@@ -156,7 +157,7 @@ export default function Zbir() {
         <button className="z-help-b" onClick={() => setHelp(true)} title="Як заповнювати">
           Як заповнювати
         </button>
-        <button className="z-btn z-btn-main" onClick={() => setAdd(true)}>+ Нова посилка</button>
+        <button className="z-btn z-btn-main" onClick={() => setAdd(true)}><Icon name="plus" />Нова посилка</button>
       </header>
 
       <div className="z-sum">
@@ -231,7 +232,7 @@ function Shell({ children, busy }) {
 const HELP = [
   {
     t: 'Зібрали коробку',
-    d: 'Натисніть «+ Нова посилка». Заводьте, коли вже зважили: потім дописувати доведеться через чергового.',
+    d: 'Натисніть «Нова посилка». Заводьте, коли вже зважили: потім дописувати доведеться через чергового.',
     img: '02-empty',
   },
   {

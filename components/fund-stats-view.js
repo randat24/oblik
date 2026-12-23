@@ -6,7 +6,7 @@
  */
 
 import { useState, useEffect, useMemo } from 'react';
-import { api, plural } from './base';
+import { api, LoadState, plural } from './base';
 import { money, CATEGORIES } from '../lib/fund';
 import { OLD_PEOPLE } from '../lib/fund-archive';
 import { spendingOf, spendStats, NONE } from '../lib/fund-stats';
@@ -36,14 +36,15 @@ function ShareRow({ name, note, sum, max, muted }) {
 
 export function FundStats({ members, ops, config, nameOf }) {
   const [arch, setArch] = useState(null);
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState(null);
+  const [turn, setTurn] = useState(0);
   const [range, setRange] = useState('');
 
   useEffect(() => {
     api('/api/fund?archive=1')
       .then((d) => setArch(d.archive.rows))
-      .catch((e) => setErr(e.message || 'Не вдалося завантажити архів'));
-  }, []);
+      .catch(setErr);
+  }, [turn]);
 
   const items = useMemo(
     () => (arch ? spendingOf(members, ops, arch, config.owner || 'alex') : []),
@@ -51,8 +52,7 @@ export function FundStats({ members, ops, config, nameOf }) {
   );
   const s = useMemo(() => spendStats(items, arch || [], range), [items, arch, range]);
 
-  if (err) return <div className="fund-card"><div className="empty">{err}</div></div>;
-  if (!arch) return <div className="fund-card"><div className="loading">Завантаження…</div></div>;
+  if (!arch) return <LoadState err={err} onRetry={() => { setErr(null); setTurn((n) => n + 1); }} />;
 
   const year = range.slice(0, 4);
   const peak = Math.max(1, ...s.months.map((m) => m.sum));

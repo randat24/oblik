@@ -13,7 +13,9 @@ import {
   splitParts, joinParts, partsOf, partsLeft, weightOf, weightLeft, parsePart,
   placesOf, lostOf, orderForRoad, hotOf, PRIO_FIRST,
 } from '../lib/delivery';
-import { api, Modal, SearchBox, Stat, bagWord, dayWord, useToast, saveFailed } from './base';
+import { Icon } from './icons';
+import { ask } from './ask';
+import { api, LoadState, Modal, SearchBox, Stat, bagWord, dayWord, useToast, saveFailed } from './base';
 
 /**
  * Шлях посилки: зібрали → передали на відправку → відправник довіз до точки вильоту →
@@ -45,12 +47,15 @@ export function DeliveryView({ setState, me = '', chief = false }) {
   const [edit, setEdit] = useState(null);
   const [lose, setLose] = useState(null);
 
+  const [loadErr, setLoadErr] = useState(null);
   const load = useCallback(async () => {
     setState('завантаження…');
+    setLoadErr(null);
     try {
       setData(await api('/api/delivery'));
       setState('синхронізовано');
     } catch (e) {
+      setLoadErr(e);
       setState('помилка: ' + e.message);
     }
   }, [setState]);
@@ -70,7 +75,7 @@ export function DeliveryView({ setState, me = '', chief = false }) {
     }
   };
 
-  if (!data) return <div className="loading">Завантаження…</div>;
+  if (!data) return <LoadState err={loadErr} onRetry={load} />;
 
   const stages = data.stages;
   // Списана посилка зберігає свій останній етап — але стоїть вона там уже
@@ -133,7 +138,7 @@ export function DeliveryView({ setState, me = '', chief = false }) {
       onLose={() => setLose(d)}
       onEdit={() => setEdit(d)}
       onDelete={async () => {
-        if (!confirm(`Видалити посилку «${d.what}»?`)) return;
+        if (!(await ask({ title: 'Видалити посилку?', text: `«${d.what}». Повернути її не можна.` }))) return;
         await send({ row: d.row }, 'DELETE');
       }}
     />
@@ -141,6 +146,10 @@ export function DeliveryView({ setState, me = '', chief = false }) {
 
   return (
     <>
+      <div className="toolbar">
+        <button className="btn" onClick={() => setAdd(true)}><Icon name="plus" />Нова посилка</button>
+      </div>
+
       {/* Плитки повторюють етапи один в один: питання логістики — «скільки
           готово, скільки передано, скільки доставлено», і відповідь має
           читатися без перекладу зі слів застосунку на слова людини. */}
@@ -178,7 +187,7 @@ export function DeliveryView({ setState, me = '', chief = false }) {
         {hot.places > 0 && (
           <>
             <span className="totals-sep">·</span>
-            <span style={{ color: 'var(--amber)' }}>
+            <span style={{ color: 'var(--ob-warning)' }}>
               В першу чергу <b>{hot.places}</b>
               <span className="totals-of"> {bagWord(hot.places)}</span>
               {hot.kg > 0 ? ` · ${hot.kg} кг` : ''}
@@ -204,10 +213,10 @@ export function DeliveryView({ setState, me = '', chief = false }) {
               const nxt = stages[d.at + 1];
               return (
                 <div className={'attn' + (d.days > d.sla * 2 ? ' attn-bad' : '')} key={d.row}>
+                  <span className="attn-i"><Icon name="clock" /></span>
                   <span className="attn-text">
-                    <b>{d.what}</b>{d.to ? ` для ${d.to}` : ''} — {st.label.toLowerCase()}{' '}
-                    {d.days} {dayWord(d.days)}
-                    {d.driver ? `, у ${d.driver}` : ''}
+                    <b>{d.what}{d.to ? ` для ${d.to}` : ''}</b>
+                    <span>{st.label}, {d.days} {dayWord(d.days)}{d.driver ? `, у ${d.driver}` : ''}</span>
                   </span>
                   {nxt && (
                     <button className="act-btn act-accept" onClick={() => setMove({ item: d, stage: nxt.key })}>
@@ -267,9 +276,7 @@ export function DeliveryView({ setState, me = '', chief = false }) {
       </div>
 
       <div className="toolbar">
-        <SearchBox value={q} onChange={setQ} placeholder="Знайти посилку: кому, вміст, хто відправляє, точка..." />
-        <div className="spacer" />
-        <button className="btn" onClick={() => setAdd(true)}>+ Нова посилка</button>
+        <SearchBox value={q} onChange={setQ} placeholder="Кому, вміст, точка" />
       </div>
 
       {list.length === 0 ? (
@@ -399,7 +406,7 @@ function DeliveryCard({ item, stages, onMove, onPart, onLose, onEdit, onDelete }
         </div>
         <span
           className="pill dlv-pill"
-          style={{ color: gone ? 'var(--red)' : item.done ? 'var(--green)' : 'var(--amber)' }}
+          style={{ color: gone ? 'var(--red)' : item.done ? 'var(--green)' : 'var(--blue)' }}
         >
           {gone ? 'Втрачено' : (stages[item.at]?.short || stages[item.at]?.label || '—')}
         </span>
@@ -451,7 +458,7 @@ function DeliveryCard({ item, stages, onMove, onPart, onLose, onEdit, onDelete }
                       ? 'В першу чергу — натисніть, щоб позначити доставленим'
                       : 'Позначити як доставлене'}
               >
-                <i>{p.lost ? '✕' : p.done ? '✓' : ''}</i>
+                <i>{p.lost ? <Icon name="x" size={16} /> : p.done ? <Icon name="ok" size={16} /> : null}</i>
                 <span>{p.name}</span>
                 {p.kg !== null && <em className="dlv-part-kg">{p.kg} кг</em>}
                 {/* на чипі досить дня й місяця — рік і час є в підказці */}
@@ -867,7 +874,7 @@ function DeliveryMove({ item, stage, transport, takers, points, me = '', onCance
         </div>
         <p>{stage.hint}</p>
         {restLeft && (
-          <p style={{ color: 'var(--amber)' }}>
+          <p style={{ color: 'var(--ob-warning)' }}>
             Ще не відмічено {restLeft.length} з {parts.total} місць: {restLeft.join(', ')}.
             Підтвердження закриє їх усі сьогоднішньою датою. Якщо вони поїдуть
             пізніше — закрийте вікно й відмітьте на картці лише те, що вже прибуло.

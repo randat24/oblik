@@ -5,7 +5,7 @@
  * внесли куди треба, його позначають опрацьованим. Правила — у `lib/inbox.js`.
  */
 import { useState, useEffect, useCallback } from 'react';
-import { api, useToast, saveFailed } from './base';
+import { api, LoadState, useToast, saveFailed } from './base';
 import { isDone } from '../lib/inbox';
 
 export function InboxView({ setState }) {
@@ -14,13 +14,16 @@ export function InboxView({ setState }) {
   const [showDone, setShowDone] = useState(false);
   const [busy, setBusy] = useState('');
 
+  const [loadErr, setLoadErr] = useState(null);
   const load = useCallback(async () => {
     setState('завантаження…');
+    setLoadErr(null);
     try {
       const d = await api('/api/inbox');
       setItems(d.items);
       setState('синхронізовано');
     } catch (e) {
+      setLoadErr(e);
       setState('помилка: ' + e.message);
     }
   }, [setState]);
@@ -42,7 +45,7 @@ export function InboxView({ setState }) {
     }
   };
 
-  if (!items) return <div className="loading">Завантаження…</div>;
+  if (!items) return <LoadState err={loadErr} onRetry={load} />;
 
   const fresh = items.filter((m) => !isDone(m));
   const old = items.filter(isDone);
@@ -50,7 +53,7 @@ export function InboxView({ setState }) {
 
   return (
     <>
-      <h2 className="zv-h1">Вхідні з Signal</h2>
+      <h2 className="sr-only">Вхідні з Signal</h2>
       <div className="chips">
         <button type="button" className={'chip' + (showDone ? '' : ' on')} aria-pressed={!showDone}
           onClick={() => setShowDone(false)}>Нові · {fresh.length}</button>
@@ -64,7 +67,7 @@ export function InboxView({ setState }) {
         </div>
       )}
 
-      <ul className="zv-moves">
+      <ul className="zv-moves in-list">
         {list.map((m) => (
           <li className="zv-move" key={m.id}>
             <div className="zv-move-top">

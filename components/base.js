@@ -18,6 +18,8 @@ import {
   useState, useEffect, useCallback, useRef, useContext, createContext,
 } from 'react';
 import { enqueue, cacheGet, cachePut } from '../lib/offline';
+import { Icon } from './icons';
+import { sawCached, sawLive } from './cached';
 
 // Сесія добігає кінця сама, тож будь-який запит може повернути 401.
 // Тоді показуємо екран входу, а не незрозумілу помилку посеред роботи.
@@ -47,6 +49,7 @@ export const api = async (url, opts = {}) => {
     if (hit) {
       const e = { ...hit.data };
       Object.defineProperty(e, '__cachedAt', { value: hit.at, enumerable: false });
+      sawCached(url, hit.at);
       return e;
     }
     const e = new Error('Немає звʼязку, і збережених даних для цього екрана ще немає');
@@ -62,7 +65,7 @@ export const api = async (url, opts = {}) => {
   }
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Помилка');
-  if (method === 'GET') cachePut(url, data);
+  if (method === 'GET') { cachePut(url, data); sawLive(url); }
   return data;
 };
 
@@ -88,13 +91,7 @@ export function todayStr() {
 }
 
 /* Векторні іконки — емодзі виглядають по-різному в кожній системі */
-export const IconSearch = ({ size = 15 }) => (
-  <svg className="ico" viewBox="0 0 16 16" width={size} height={size} fill="none"
-    stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
-    <circle cx="6.8" cy="6.8" r="4.6" />
-    <path d="M10.3 10.3 14 14" />
-  </svg>
-);
+export const IconSearch = ({ size = 20 }) => <Icon name="search" size={size} />;
 
 /* Семантика станів, а не просто палітра: видано — усе гаразд, втрачено —
    небезпека, КСП і склад — довідка, списано — поза обліком, решта — увага */
@@ -133,7 +130,7 @@ export function ToastHost({ toasts, onClose }) {
               {t.action.label}
             </button>
           )}
-          <button className="toast-x" onClick={() => onClose(t.id)} aria-label="Закрити">×</button>
+          <button className="toast-x" onClick={() => onClose(t.id)} aria-label="Закрити"><Icon name="x" size={16} /></button>
         </div>
       ))}
     </div>
@@ -184,15 +181,7 @@ export function dayWord(n) {
 }
 
 /* ---------- Сканування QR камерою ---------- */
-export const IconQr = ({ size = 15 }) => (
-  <svg className="ico" viewBox="0 0 16 16" width={size} height={size} fill="none"
-    stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
-    <rect x="1.5" y="1.5" width="5" height="5" rx="1" />
-    <rect x="9.5" y="1.5" width="5" height="5" rx="1" />
-    <rect x="1.5" y="9.5" width="5" height="5" rx="1" />
-    <path d="M9.5 9.5h2v2h-2zM13 9.5h1.5M9.5 13H11v1.5M13.5 12.5v2" strokeLinecap="round" />
-  </svg>
-);
+export const IconQr = ({ size = 20 }) => <Icon name="scan" size={size} />;
 
 /**
  * Що саме відсканували. QR ящика — це посилання на застосунок,
@@ -324,7 +313,7 @@ export function QrScanner({ title = 'Наведіть на QR-код', hint, onC
       <div className="scan">
         <div className="scan-head">
           <span>{title}</span>
-          <button className="scan-x" onClick={onClose} aria-label="Закрити">✕</button>
+          <button className="icon-btn" onClick={onClose} aria-label="Закрити"><Icon name="x" /></button>
         </div>
 
         {err ? (
@@ -364,6 +353,32 @@ export function Stat({ label, value, sub, tone }) {
   );
 }
 
+/* ---------- Завантаження розділу ---------- */
+/**
+ * Поки даних немає: сірі смуги, а якщо не вийшло — причина й «Спробувати ще».
+ * Раніше після помилки назавжди лишалось «Завантаження…», і людина чекала
+ * на те, що вже не прийде. Показувати лише замість порожнього екрана:
+ * дані, що вже є, помилка оновлення закривати не має.
+ */
+export function LoadState({ err, onRetry }) {
+  if (!err) {
+    return (
+      <div className="skel" role="status">
+        <span>Завантаження…</span>
+        <i /><i /><i /><i className="skel-big" />
+      </div>
+    );
+  }
+  return (
+    <div className={'load-err' + (err.offline ? ' is-off' : '')} role="alert">
+      <Icon name={err.offline ? 'off' : 'alert'} />
+      <b>{err.offline ? 'Немає звʼязку' : 'Не вдалося завантажити'}</b>
+      <p>{err.message || String(err)}</p>
+      <button type="button" className="btn" onClick={onRetry}><Icon name="retry" />Спробувати ще</button>
+    </div>
+  );
+}
+
 /* ---------- Модальні вікна ---------- */
 export function Modal({ title, children, onCancel, onSave, saveLabel = 'Зберегти', busy, error }) {
   useEffect(() => {
@@ -376,8 +391,11 @@ export function Modal({ title, children, onCancel, onSave, saveLabel = 'Збер
 
   return (
     <div className="overlay" onClick={(e) => e.target.className === 'overlay' && onCancel()}>
-      <div className="modal">
-        <h2>{title}</h2>
+      <div className="modal" role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined}>
+        <div className="modal-head">
+          <h2>{title}</h2>
+          <button type="button" className="icon-btn" onClick={onCancel} aria-label="Закрити"><Icon name="x" /></button>
+        </div>
         {children}
         {error && <div className="err">{error}</div>}
         <div className="modal-actions">
@@ -728,6 +746,28 @@ export const useGrow = () => {
     onInput: (e) => fit(e.target),
   };
 };
+
+/**
+ * Назва в картці, яку правлять на місці. Поле в один рядок обрізало довгу
+ * назву на телефоні, тож воно росте вниз. Enter не ламає рядок, а завершує
+ * правку, як і раніше; перенос із вставленого тексту стає пробілом.
+ */
+export function NameField({ value, placeholder, onDone }) {
+  const grow = useGrow();
+  const box = useRef(null);
+  // повернули телефон — рядків стало інше число, і висоту треба рахувати знову
+  useEffect(() => {
+    const again = () => grow.ref(box.current);
+    window.addEventListener('resize', again);
+    return () => window.removeEventListener('resize', again);
+  });
+  return (
+    <textarea className="ghost big" rows={1} defaultValue={value} placeholder={placeholder}
+      aria-label={placeholder} {...grow} ref={(el) => { box.current = el; grow.ref(el); }}
+      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } }}
+      onBlur={(e) => e.target.value !== String(value ?? '') && onDone(e.target.value.replace(/\s*\n\s*/g, ' '))} />
+  );
+}
 
 export function useNewRecordHotkey(open) {
   useEffect(() => {
