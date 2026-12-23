@@ -17,6 +17,7 @@ import {
 } from '../components/base';
 import { Icon, SheetIcon } from '../components/icons';
 import { ask } from '../components/ask';
+import { FilterBar } from '../components/filters';
 import { forgetCached } from '../components/cached';
 import { OfflineBar } from '../components/offline-bar';
 import { toCsv, csvName, BOM } from '../lib/csv';
@@ -1713,9 +1714,9 @@ function SearchView({ setState, onOpen, initialQuery, autoAct, me = '' }) {
                   Відкрити лист
                 </button>
                 {!r.noIssue && (
-                  <button className="act-btn" onClick={() => openAct('issue', r)}>Видати</button>
+                  <button className="act-btn" onClick={() => openAct('issue', r)}><Icon name="out" />Видати</button>
                 )}
-                <button className="act-btn act-accept" onClick={() => openAct('accept', r)}>Прийняти</button>
+                <button className="act-btn act-accept" onClick={() => openAct('accept', r)}><Icon name="in" />Прийняти</button>
               </div>
             </div>
           ))}
@@ -2284,7 +2285,7 @@ function ItemsView({ name, setState, focusRow, onOpen }) {
       <div className="actions">
         {!noIssue && (
           <>
-            <button className="act-btn act-issue" onClick={() => setIssuing(it)}>Видати</button>
+            <button className="act-btn act-issue" onClick={() => setIssuing(it)}><Icon name="out" />Видати</button>
             <button
               className="act-btn act-return"
               onClick={async () => {
@@ -2300,12 +2301,12 @@ function ItemsView({ name, setState, focusRow, onOpen }) {
                 }
               }}
             >
-              Прийняти
+              <Icon name="in" />Прийняти
             </button>
           </>
         )}
         <button
-          className="act-btn act-del"
+          className="act-btn act-del act-ico" title="Видалити" aria-label="Видалити"
           onClick={async () => {
             if (!(await ask({ title: 'Видалити запис?', text: `Рядок ${it.row} у листі «${name}». Одразу після видалення його можна повернути.` }))) return;
             setState('видалення…');
@@ -2336,7 +2337,7 @@ function ItemsView({ name, setState, focusRow, onOpen }) {
             }
           }}
         >
-          Видалити
+          <Icon name="trash" />
         </button>
       </div>
     </div>
@@ -2384,8 +2385,6 @@ function ItemsView({ name, setState, focusRow, onOpen }) {
     // одне-єдине значення нічого не ділить, а рядок на екрані займає
     .filter((f) => f.values.length > 1);
 
-  const anyFilter = !!(chip || who || where || dupOnly || q.trim()
-    || Object.values(tagF).some(Boolean));
   const clearFilters = () => {
     setChip(null); setWho(null); setWhere(null);
     setDupOnly(false); setQ(''); setTagF({});
@@ -2466,66 +2465,39 @@ function ItemsView({ name, setState, focusRow, onOpen }) {
         />
       )}
 
-      {/*
-        Фільтри окремим рядком над панеллю дій.
-        Статус тут був завжди, а тип і облік не фільтрувались ніяк: їх
-        винесли в чипи під назвою речі, і відібрати «усе списане» було
-        можна хіба що очима. Тепер кожна тегова колонка — свій рядок
-        значень, і поруч із кожним стоїть, скільки їх.
-      */}
-      {tagFilters.map((f) => (
-        <div className="filters" key={f.ci}>
-          <span className="filters-k">{f.label}</span>
-          {f.values.map(([v, n]) => (
-            <button type="button" key={v}
-              className={'chip' + (tagF[f.ci] === v ? ' on' : '')}
-              onClick={() => setTagF((p) => ({ ...p, [f.ci]: p[f.ci] === v ? null : v }))}>
-              {v}<b>{n}</b>
-            </button>
-          ))}
-        </div>
-      ))}
-
-      {anyFilter && (
-        <div className="filters">
-          <span className="filters-k">Відібрано</span>
-          <span className="filters-n"><b>{list.length}</b> з {items.length}</span>
-          <button className="chip is-clear" onClick={clearFilters}>скинути все</button>
-        </div>
-      )}
-
-      {/* фільтри за статусом — лише там, де статус узагалі є: у листі без
-          такої колонки шість чипів нічого не фільтрують, а місце займають */}
-      {!hideStatus && cols.status >= 0 && (
-        <div className="filters">
-          {statusOptions.map((s) => (
-            <button type="button" key={s} className={'chip' + (chip === s ? ' on' : '')} onClick={() => setChip(chip === s ? null : s)}>
-              {s}
-            </button>
-          ))}
-        </div>
-      )}
-
-      <div className="toolbar tb-view">
-        {whoIdx >= 0 && (
-          <button className={'btn btn-2 btn-group' + (group === 'who' ? ' on' : '')}
-            onClick={() => setGroup(group === 'who' ? null : 'who')}>
-            За людиною
-          </button>
-        )}
-        {whereIdx >= 0 && (
-          <button className={'btn btn-2 btn-group' + (group === 'where' ? ' on' : '')}
-            onClick={() => setGroup(group === 'where' ? null : 'where')}>
-            За місцем
-          </button>
-        )}
+      {/* Поруч із кожним значенням — скільки їх у всьому листі. Статус
+          питаємо лише там, де така колонка є. */}
+      <FilterBar
+        found={list.length}
+        onClear={() => { clearFilters(); setGroup(null); }}
+        picked={[
+          who && { key: 'who', text: who, clear: () => setWho(null) },
+          where && { key: 'where', text: where, clear: () => setWhere(null) },
+        ]}
+        groups={[
+          !hideStatus && cols.status >= 0 && {
+            key: 'status', label: 'Статус', value: chip, onPick: setChip,
+            values: statusOptions.map((s) => [s, items.filter((it) => it.values[cols.status] === s).length]),
+          },
+          ...tagFilters.map((f) => ({
+            key: 'tag' + f.ci, label: f.label, value: tagF[f.ci], values: f.values,
+            onPick: (v) => setTagF((p) => ({ ...p, [f.ci]: v })),
+          })),
+          {
+            key: 'group', label: 'Зібрати разом', value: group, onPick: setGroup,
+            values: [[null, null, 'Одним списком'], whoIdx >= 0 && ['who', null, 'За людиною'], whereIdx >= 0 && ['where', null, 'За місцем']].filter(Boolean),
+          },
+        ]}
+      >
         <ViewToggle mode={mode} onChange={setMode} />
         {/* Вивантаження — не копія бази, а перелік, який комусь віддають:
             у штаб, у сусідній підрозділ, у папери. Тому й береться те, що
             зараз на екрані, разом із фільтром: людина спершу відбирає
             потрібне очима, а вже потім натискає. */}
         <button
-          className="btn btn-2"
+          type="button"
+          className="icon-btn"
+          aria-label="Експорт"
           title={list.length === items.length
             ? `Зберегти файлом усі записи (${items.length})`
             : `Зберегти файлом те, що зараз відібрано: ${list.length} з ${items.length}`}
@@ -2535,9 +2507,9 @@ function ItemsView({ name, setState, focusRow, onOpen }) {
             toast('Вивантажено записів: ' + list.length);
           }}
         >
-          Експорт
+          <Icon name="file" />
         </button>
-      </div>
+      </FilterBar>
 
       {dupOnly && (
         <div className="scan-banner">
@@ -2548,13 +2520,6 @@ function ItemsView({ name, setState, focusRow, onOpen }) {
             Зайве видаляйте кнопкою в картці — видалення можна скасувати.
           </span>
           <button className="act-btn" onClick={() => setDupOnly(false)}>Показати всіх</button>
-        </div>
-      )}
-
-      {(who || where) && (
-        <div className="scan-banner">
-          <span>Показано лише <b>{who || where}</b></span>
-          <button className="act-btn" onClick={() => { setWho(null); setWhere(null); }}>Показати всіх</button>
         </div>
       )}
 
@@ -3046,8 +3011,8 @@ function LedgerView({ name, setState }) {
               </div>
             </div>
             <div className="actions">
-              <button className="act-btn act-issue" disabled={it.remainder <= 0} onClick={() => setWo(it)}>Списати</button>
-              <button className="act-btn act-del" onClick={async () => {
+              <button className="act-btn act-issue" disabled={it.remainder <= 0} onClick={() => setWo(it)}><Icon name="minus" />Списати</button>
+              <button className="act-btn act-del act-ico" title="Видалити" aria-label="Видалити" onClick={async () => {
                 if (!(await ask({ title: 'Видалити позицію?', text: `«${it.name}». Одразу після видалення її можна повернути.` }))) return;
                 setState('видалення…');
                 try {
@@ -3076,7 +3041,7 @@ function LedgerView({ name, setState }) {
                   setState('помилка: ' + e.message);
                   saveFailed(toast, e, 'Не вдалося видалити: ');
                 }
-              }}>Видалити</button>
+              }}><Icon name="trash" /></button>
             </div>
             {it.writeOffs.length > 0 && (
               <div className="history">
@@ -3722,18 +3687,18 @@ function StockView({ setState, focusId, onClearFocus, onOpen }) {
 
         <div className="actions">
           <button className="act-btn act-accept" onClick={() => setMove({ item: it, kind: 'receive' })}>
-            Прийняти
+            <Icon name="in" />Прийняти
           </button>
           <button className="act-btn act-issue" disabled={it.remainder <= 0}
             onClick={() => setMove({ item: it, kind: 'writeoff' })}>
-            Списати
+            <Icon name="minus" />Списати
           </button>
           {moves.length > 0 && (
             <button className="act-btn" onClick={() => setHist((p) => ({ ...p, [it.row]: !p[it.row] }))}>
-              Історія ({moves.length})
+              <Icon name="clock" />Історія ({moves.length})
             </button>
           )}
-          <button className="act-btn act-del" onClick={async () => {
+          <button className="act-btn act-del act-ico" title="Видалити" aria-label="Видалити" onClick={async () => {
             if (!(await ask({ title: 'Видалити позицію?', text: `«${it.name}». Одразу після видалення її можна повернути.` }))) return;
             setState('видалення…');
             try {
@@ -3761,7 +3726,7 @@ function StockView({ setState, focusId, onClearFocus, onOpen }) {
               setState('помилка: ' + e.message);
               saveFailed(toast, e, 'Не вдалося видалити: ');
             }
-          }}>Видалити</button>
+          }}><Icon name="trash" /></button>
         </div>
 
         {open && (
@@ -3799,15 +3764,6 @@ function StockView({ setState, focusId, onClearFocus, onOpen }) {
       <div className="toolbar">
         <SearchBox value={q} onChange={setQ} placeholder="Назва, опис, категорія" />
         <button className="btn" onClick={() => setAdding(true)}><Icon name="plus" />Додати позицію</button>
-        <div className="spacer" />
-        <button
-          className={'btn btn-2 btn-group' + (grouped ? ' on' : '')}
-          onClick={() => setGrouped(!grouped)}
-          title="Показати позиції згруповано за ящиками"
-        >
-          За ящиками
-        </button>
-        <ViewToggle mode={mode} onChange={setMode} />
       </div>
 
       {!focusId && (
@@ -3822,35 +3778,28 @@ function StockView({ setState, focusId, onClearFocus, onOpen }) {
         />
       )}
 
-      {place && (
-        <div className="scan-banner">
-          <span>Показано лише <b>{place}</b></span>
-          <button className="act-btn" onClick={() => setPlace(null)}>Показати всі місця</button>
-        </div>
-      )}
-
-      {data.items.length > 0 && (
-        <div className="chips">
-          {[...(data.accountingOptions || []), '—'].map((a) => (
-            <button type="button" key={a} className={'chip chip-acct' + (acct === a ? ' on' : '')}
-              title={a === '—' ? 'Облік не вказано' : ''}
-              onClick={() => setAcct(acct === a ? null : a)}>
-              {a === '—' ? 'Облік не вказано' : a}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {data.categories.length > 0 && (
-        <div className="chips">
-          {data.categories.map((c) => (
-            <button type="button" key={c} className={'chip' + (cat === c ? ' on' : '')}
-              onClick={() => setCat(cat === c ? null : c)}>
-              {c}
-            </button>
-          ))}
-        </div>
-      )}
+      <FilterBar
+        found={list.length}
+        onClear={() => { setAcct(null); setCat(null); setPlace(null); setGrouped(false); }}
+        picked={[place && { key: 'place', text: place, clear: () => setPlace(null) }]}
+        groups={data.items.length > 0 ? [
+          {
+            key: 'acct', label: 'Облік', value: acct, onPick: setAcct,
+            values: [...(data.accountingOptions || []), '—'].map((a) => [
+              a, data.items.filter((it) => (it.accounting || '—') === a).length, a === '—' ? 'Не вказано' : a]),
+          },
+          {
+            key: 'cat', label: 'Категорія', value: cat, onPick: setCat,
+            values: data.categories.map((c) => [c, data.items.filter((it) => it.category === c).length]),
+          },
+          {
+            key: 'group', label: 'Зібрати разом', value: grouped ? 'box' : null, onPick: (v) => setGrouped(!!v),
+            values: [[null, null, 'Одним списком'], ['box', null, 'За ящиками']],
+          },
+        ] : []}
+      >
+        <ViewToggle mode={mode} onChange={setMode} />
+      </FilterBar>
 
       <Totals
         parts={focusId ? [
@@ -4402,16 +4351,6 @@ function WarehouseView({ setState, focusCode, onOpen }) {
       <div className="toolbar">
         <SearchBox value={q} onChange={setQ} placeholder="Код, назва, вміст" />
         <button className="btn" onClick={() => setAdding(true)}><Icon name="plus" />Додати ящик</button>
-        <div className="filters tb-chips">
-          {data.priorities.map((p) => (
-            <button type="button" key={p.value} className={'chip' + (chip === p.value ? ' on' : '')}
-              title={p.label} onClick={() => setChip(chip === p.value ? null : p.value)}>
-              Пріоритет {p.value}
-            </button>
-          ))}
-        </div>
-        <div className="spacer" />
-        <ViewToggle mode={mode} onChange={setMode} />
       </div>
 
       {!focusCode && (
@@ -4442,12 +4381,17 @@ function WarehouseView({ setState, focusCode, onOpen }) {
         />
       )}
 
-      {loc && (
-        <div className="scan-banner">
-          <span>Показано лише <b>{loc}</b></span>
-          <button className="act-btn" onClick={() => setLoc(null)}>Показати всі</button>
-        </div>
-      )}
+      <FilterBar
+        found={list.length}
+        onClear={() => { setChip(null); setLoc(null); }}
+        picked={[loc && { key: 'loc', text: loc, clear: () => setLoc(null) }]}
+        groups={[{
+          key: 'prio', label: 'Пріоритет', value: chip, onPick: setChip,
+          values: data.priorities.map((p) => [p.value, data.items.filter((it) => String(it.priority) === String(p.value)).length, p.label]),
+        }]}
+      >
+        <ViewToggle mode={mode} onChange={setMode} />
+      </FilterBar>
 
       <Totals
         parts={countBy(list, (it) => it.status)}
@@ -4579,11 +4523,11 @@ function WarehouseView({ setState, focusCode, onOpen }) {
               />
 
               <div className="actions">
-                <button className="act-btn act-qr" onClick={() => setQr(it)}>QR</button>
+                <button className="act-btn act-qr" onClick={() => setQr(it)}><Icon name="scan" />QR</button>
                 <button className="act-btn" onClick={() => onOpen({ kind: 'log', name: null, q: it.code })}>
-                  Історія
+                  <Icon name="clock" />Історія
                 </button>
-                <button className="act-btn act-del" onClick={async () => {
+                <button className="act-btn act-del act-ico" title="Видалити" aria-label="Видалити" onClick={async () => {
                   if (!(await ask({ title: `Видалити ящик ${it.code}?`, text: 'Одразу після видалення його можна повернути.' }))) return;
                   setState('видалення…');
                   try {
@@ -4612,7 +4556,7 @@ function WarehouseView({ setState, focusCode, onOpen }) {
                     setState('помилка: ' + e.message);
                     saveFailed(toast, e, 'Не вдалося видалити: ');
                   }
-                }}>Видалити</button>
+                }}><Icon name="trash" /></button>
               </div>
             </div>
           ))}

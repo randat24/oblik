@@ -507,18 +507,18 @@ function DeliveryCard({ item, stages, onMove, onPart, onLose, onEdit, onDelete }
 
       <div className="actions">
         {next && !gone && (
-          <button className="act-btn act-accept" onClick={() => onMove(next.key)}>{next.action}</button>
+          <button className="act-btn act-accept" onClick={() => onMove(next.key)}><Icon name="truck" />{next.action}</button>
         )}
         {/* Списання поруч із рухом уперед: не все, що не приїхало, ще їде,
             і поки цієї кнопки не було, розбитий ящик доводилось або
             вдавати доставленим, або тримати «в дорозі» назавжди. */}
         {(!item.done || gone) && (
           <button className="act-btn act-lost" onClick={onLose}>
-            {gone ? 'Повернути' : 'Втрачено'}
+            <Icon name={gone ? 'retry' : 'alert'} />{gone ? 'Повернути' : 'Втрачено'}
           </button>
         )}
-        <button className="act-btn" onClick={onEdit}>Правка</button>
-        <button className="act-btn act-del" onClick={onDelete}>Видалити</button>
+        <button className="act-btn" onClick={onEdit}><Icon name="pen" />Правка</button>
+        <button className="act-btn act-del act-ico" title="Видалити" aria-label="Видалити" onClick={onDelete}><Icon name="trash" /></button>
       </div>
     </div>
   );
