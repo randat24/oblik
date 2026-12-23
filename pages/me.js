@@ -4,6 +4,8 @@ import {
   api, today, stamp, short, num, plural, plur, mayEdit, setCanEdit,
 } from '../components/util';
 import { OfflineBar } from '../components/offline-bar';
+import { ask } from '../components/ask';
+import { Icon } from '../components/icons';
 import { DatePicker } from '../components/date-picker';
 import { MultTab, CodeTab, AbcTab, PlanTab, lessonsDone, lessonsTotal } from '../components/navch';
 // Чиста логіка тренажера — без звернень до таблиць, тому їде і в браузер
@@ -394,7 +396,7 @@ function LineChart({ points, goal, unit = '' }) {
       </div>
       <div className="h-chart-x">
         {points.map((p, i) => (
-          (i % labelStep === 0 || i === points.length - 1)
+          (i === points.length - 1 || (i % labelStep === 0 && points.length - 1 - i >= labelStep))
             ? (
               <span
                 key={i}
@@ -478,7 +480,7 @@ function PhotoSlot({ label, value, onChange }) {
       {value ? (
         <div className="h-slot-img">
           <img src={photoSrc(value)} alt={label} />
-          <button className="h-slot-x" onClick={() => onChange('')} title="Прибрати" aria-label="Прибрати">×</button>
+          <button className="h-slot-x" onClick={() => onChange('')} title="Прибрати" aria-label="Прибрати"><Icon name="x" /></button>
           <button
             className="h-slot-re"
             onClick={() => fileRef.current?.click()}
@@ -612,8 +614,11 @@ function Modal({ title, children, onClose, onSave, saveLabel = 'Зберегти
 
   return (
     <div className="h-overlay" onClick={(e) => e.target.classList.contains('h-overlay') && onClose()}>
-      <div className="h-modal">
-        <h2>{title}</h2>
+      <div className="h-modal" role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined}>
+        <div className="modal-head">
+          <h2>{title}</h2>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Закрити"><Icon name="x" /></button>
+        </div>
         {children}
         {error && <div className="h-err">{error}</div>}
         <div className="h-modal-a">
@@ -684,7 +689,7 @@ function StreakBar({ days, today, date, setDate }) {
             title={d.k}
           >
             <span className="h-streak-dow">{d.dow}</span>
-            <span className="h-streak-dot">{d.on ? '✓' : ''}</span>
+            <span className="h-streak-dot">{d.on && <Icon name="ok" size={16} />}</span>
           </button>
         ))}
       </div>
@@ -833,7 +838,7 @@ function DayTab({ data, date, setDate, reload, setBusy, toast }) {
   const leftKcal = kcalGoal > 0 ? Math.round(kcalGoal - eaten) : null;
 
   const delFood = async (row) => {
-    if (!confirm('Прибрати запис?')) return;
+    if (!(await ask({ title: 'Прибрати запис?', text: 'Запис про їжу зникне з цього дня.', yes: 'Прибрати' }))) return;
     setBusy(true);
     try {
       await api('/api/health', { method: 'POST', body: { action: 'delFood', row, date } });
@@ -855,8 +860,8 @@ function DayTab({ data, date, setDate, reload, setBusy, toast }) {
           items: (
             <>
               <Metric label="Білки" value={day.protein} goal={g.protein} unit="г" tone="var(--red)" />
-              <Metric label="Жири" value={day.fat} goal={g.fat} unit="г" tone="var(--amber)" />
-              <Metric label="Вуглеводи" value={day.carbs} goal={g.carbs} unit="г" tone="var(--green)" />
+              <Metric label="Жири" value={day.fat} goal={g.fat} unit="г" tone="var(--ob-accent)" />
+              <Metric label="Вуглеводи" value={day.carbs} goal={g.carbs} unit="г" tone="var(--ob-accent)" />
             </>
           ),
         },
@@ -878,7 +883,7 @@ function DayTab({ data, date, setDate, reload, setBusy, toast }) {
             <>
               <Metric label="Клітковина" value={micro.fiber} goal={g.fiber} unit="г" tone="var(--ring-ex)" />
               <Metric label="Цукор" value={micro.sugar} goal={g.sugar} unit="г" limit tone="var(--red)" />
-              <Metric label="Натрій" value={micro.sodium} goal={g.sodium} unit="мг" limit tone="var(--amber)" />
+              <Metric label="Натрій" value={micro.sodium} goal={g.sodium} unit="мг" limit tone="var(--ob-accent)" />
             </>
           ),
         },
@@ -955,7 +960,7 @@ function DayTab({ data, date, setDate, reload, setBusy, toast }) {
                     <span>В {n1(f.carbs)}</span>
                   </div>
                 </div>
-                <button className="h-food-x" onClick={() => delFood(f.row)} title="Прибрати" aria-label="Прибрати">×</button>
+                <button className="h-food-x" onClick={() => delFood(f.row)} title="Прибрати" aria-label="Прибрати"><Icon name="x" /></button>
               </div>
             ))}
           </div>
@@ -965,7 +970,7 @@ function DayTab({ data, date, setDate, reload, setBusy, toast }) {
       {/* Кнопка завжди під рукою: раніше по неї треба було прокрутити вниз,
           а додають їжу разів пʼять на день. */}
       <div className="h-addbar">
-        <button className="h-add" onClick={() => setFood({ date })}>+ Додати їжу</button>
+        <button className="h-add" onClick={() => setFood({ date })}><Icon name="plus" />Додати їжу</button>
       </div>
 
       {food && (
@@ -1107,7 +1112,7 @@ function BarcodeScanner({ onFound, onClose }) {
       <div className="h-scan">
         <div className="h-cmp-head">
           <span>Штрихкод</span>
-          <button className="h-cmp-x" onClick={onClose} aria-label="Закрити">×</button>
+          <button className="h-cmp-x" onClick={onClose} aria-label="Закрити"><Icon name="x" /></button>
         </div>
 
         <div className="h-scan-view">
@@ -1620,8 +1625,8 @@ function WeekBars({ days, pick, goal, unit = '', label, color = 'var(--ring-move
     : v >= 1000 ? Math.round(v / 100) / 10 + 'к' : String(Math.round(v)));
 
   // Підписуємо не кожен день: підпис «28.07» ширший за слот, тож поруч
-  // потрібні порожні. На два тижні виходить пʼять підписів — читається.
-  const everyN = slots.length > 8 ? Math.ceil(slots.length / 5) : 1;
+  // потрібні порожні. На два тижні виходить пʼять підписів, на тиждень — чотири.
+  const everyN = slots.length > 8 ? Math.ceil(slots.length / 5) : 2;
 
   return (
     <div className="h-week">
@@ -2079,7 +2084,7 @@ function DishesTab({ data, reload, setBusy, toast }) {
   const dishes = data.dishes || [];
 
   const remove = async (name) => {
-    if (!confirm(`Прибрати страву «${name}»?`)) return;
+    if (!(await ask({ title: 'Прибрати страву?', text: `«${name}» зникне зі списку страв.`, yes: 'Прибрати' }))) return;
     setBusy(true);
     try {
       await api('/api/health', { method: 'POST', body: { action: 'delDish', name } });
@@ -2094,7 +2099,7 @@ function DishesTab({ data, reload, setBusy, toast }) {
       <div className="h-sec">
         <h3>Мої страви<span className="h-count">{dishes.length}</span></h3>
         <div className="h-sec-a">
-          <button className="h-btn h-btn-p" onClick={() => setEdit('new')}>+ Страва</button>
+          <button className="h-btn h-btn-p" onClick={() => setEdit('new')}><Icon name="plus" />Страва</button>
         </div>
       </div>
       <div className="h-note">
@@ -2110,7 +2115,7 @@ function DishesTab({ data, reload, setBusy, toast }) {
             <div className="h-dish-h">
               <span className="h-dish-n">{d.name}</span>
               <span className="h-dish-k">{Math.round(d.kcal)} ккал</span>
-              <button className="h-food-x" onClick={() => remove(d.name)} title="Прибрати" aria-label="Прибрати">×</button>
+              <button className="h-food-x" onClick={() => remove(d.name)} title="Прибрати" aria-label="Прибрати"><Icon name="x" /></button>
             </div>
             <div className="h-dish-m">
               {d.grams > 0 && <>{n1(d.grams)} г · </>}
@@ -2241,7 +2246,7 @@ function DishModal({ dish, products, onClose, onDone }) {
               placeholder="г"
               onChange={(e) => setGrams(i, e.target.value)}
             />
-            <button className="h-food-x" aria-label="Прибрати" onClick={() => setItems((p) => p.filter((_, j) => j !== i))}>×</button>
+            <button className="h-food-x" aria-label="Прибрати" onClick={() => setItems((p) => p.filter((_, j) => j !== i))}><Icon name="x" /></button>
           </div>
           {it.name?.trim() && !it.per100 && (
             <ProductHints
@@ -2531,7 +2536,7 @@ function WeightTab({ data, reload }) {
           {withPhotos.length >= 2 && (
             <button className="h-btn" onClick={() => setCompare(true)}>Порівняти фото</button>
           )}
-          <button className="h-btn h-btn-p" onClick={() => setOpen('new')}>+ Записати вагу</button>
+          <button className="h-btn h-btn-p" onClick={() => setOpen('new')}><Icon name="plus" />Записати вагу</button>
         </div>
       </div>
 
@@ -2723,7 +2728,7 @@ function PhotoCompare({ data, onClose }) {
       <div className="h-cmp">
         <div className="h-cmp-head">
           <span>Порівняння</span>
-          <button className="h-cmp-x" onClick={onClose} aria-label="Закрити">×</button>
+          <button className="h-cmp-x" onClick={onClose} aria-label="Закрити"><Icon name="x" /></button>
         </div>
 
         <div className="h-cmp-pick">
@@ -2962,7 +2967,7 @@ function BodyTab({ data, reload }) {
     <>
       <div className="h-sec">
         <h3>Заміри тіла</h3>
-        <button className="h-btn h-btn-p" onClick={() => setOpen(true)}>+ Записати заміри</button>
+        <button className="h-btn h-btn-p" onClick={() => setOpen(true)}><Icon name="plus" />Записати заміри</button>
       </div>
 
       {!last ? (
@@ -3918,7 +3923,7 @@ function MedsTab({ data, reload, setBusy, toast }) {
                 onEdit={() => setEdit({ med: m })}
                 onRestock={() => setRestock(m)}
                 onDelete={async () => {
-                  if (!confirm(`Видалити «${m.drug}»? Журнал прийомів теж зникне.`)) return;
+                  if (!(await ask({ title: `Видалити «${m.drug}»?`, text: 'Журнал прийомів теж зникне. Повернути його не можна.' }))) return;
                   await send({ action: 'delMed', row: m.row });
                 }}
               />
@@ -3928,7 +3933,7 @@ function MedsTab({ data, reload, setBusy, toast }) {
       ))}
 
       <div className="h-addbar">
-        <button className="h-add" onClick={() => setEdit({ med: null })}>+ Препарат</button>
+        <button className="h-add" onClick={() => setEdit({ med: null })}><Icon name="plus" />Препарат</button>
       </div>
 
       {edit && (
@@ -4015,7 +4020,7 @@ function MedCard({ med, slotMap, today: td, onToggle, onEdit, onRestock, onDelet
                 disabled={!med.info.active}
                 title={on ? 'Зняти відмітку' : 'Відмітити прийом'}
               >
-                <span className="h-dose-m">{on ? '✓' : ''}</span>
+                <span className="h-dose-m">{on && <Icon name="ok" size={16} />}</span>
                 <span>{meta.key}</span>
                 <span className="h-dose-t">{meta.time}</span>
               </button>
@@ -4126,7 +4131,7 @@ function MedModal({ med, slots, onClose, onSave }) {
               ? f.slots.filter((x) => x !== s.key)
               : [...f.slots, s.key])}
           >
-            <span className="h-dose-m">{f.slots.includes(s.key) ? '✓' : ''}</span>
+            <span className="h-dose-m">{f.slots.includes(s.key) && <Icon name="ok" size={16} />}</span>
             <span>{s.key}</span>
             <span className="h-dose-t">{s.time}</span>
           </button>
@@ -4245,7 +4250,7 @@ function StatsTab({ data }) {
           <div className="h-stile-l">Днів у межах норми</div>
           <div className="h-stile-v">
             {hit === null ? '—' : hit}
-            {hit > 0 && <i> 🏆</i>}
+            {hit > 0 && <i> ціль</i>}
           </div>
         </div>
         <div className="h-stile">
@@ -4265,11 +4270,11 @@ function StatsTab({ data }) {
 
       <div className="h-sec"><h3>За два тижні</h3></div>
       <WeekBars days={days} span={14} pick={(d) => d.kcal} goal={kcalGoal}
-        unit="ккал" label="Зʼїдено калорій" color="var(--amber)" />
+        unit="ккал" label="Зʼїдено калорій" color="var(--ob-accent)" />
       <WeekBars days={days} span={14} pick={(d) => d.burned} goal={num(g.burned)}
         unit="ккал" label="Спалено активністю" color="var(--ring-move)" />
       <WeekBars days={days} span={14} pick={(d) => d.steps} goal={num(g.steps)}
-        unit="кроків" label="Кроки" color="var(--green)" />
+        unit="кроків" label="Кроки" color="var(--ob-accent)" />
       <WeekBars days={days} span={14} pick={(d) => d.water} goal={num(g.water)}
         unit="мл" label="Вода" color="var(--ring-stand)" />
 
@@ -4321,22 +4326,15 @@ const firstTabOf = (world) => TABS.find((t) => t.world === world)?.key || 'day';
 /* Прості значки для нижньої панелі — без бібліотек, щоб сторінка лишалась
    самодостатньою. Обведення успадковує колір, тож активна вкладка
    підсвічується сама. */
-const Ico = ({ d, fill }) => (
-  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"
-    fill={fill ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8"
-    strokeLinecap="round" strokeLinejoin="round">
-    {d}
-  </svg>
-);
-const IcoDay = <Ico d={<><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></>} />;
-const IcoWeight = <Ico d={<><circle cx="12" cy="13" r="8" /><path d="M12 13l3-4" /><path d="M9 5h6" /></>} />;
-const IcoStats = <Ico d={<><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></>} />;
-const IcoMore = <Ico d={<><path d="M4 7h16M4 12h16M4 17h16" /></>} />;
+const IcoDay = <Icon name="sun" />;
+const IcoWeight = <Icon name="chart" />;
+const IcoStats = <Icon name="ok" />;
+const IcoMore = <Icon name="menu" />;
 
-const IcoCode = <Ico d={<><path d="M9 7l-5 5 5 5M15 7l5 5-5 5" /></>} />;
-const IcoMult = <Ico d={<><path d="M6 6l12 12M18 6L6 18" /><rect x="3" y="3" width="18" height="18" rx="3" /></>} />;
-const IcoPlan = <Ico d={<><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" /></>} />;
-const IcoAbc = <Ico d={<><path d="M4 19V6a2 2 0 012-2h12v16H6a2 2 0 00-2 2z" /><path d="M9 8h6M9 12h4" /></>} />;
+const IcoCode = <Icon name="code" />;
+const IcoMult = <Icon name="x" />;
+const IcoPlan = <Icon name="check" />;
+const IcoAbc = <Icon name="book" />;
 
 /*
  * Унизу — тільки те, куди заходять щодня, і в кожного світу воно своє.
@@ -4516,10 +4514,10 @@ export default function Osobyste() {
             серія. Назва сторінки, номер збірки й перелік вкладок звідси
             прибрані — вкладки живуть унизу, під великим пальцем. */}
         <header className="h-head" role="presentation">
-          <a className="h-back" href="/" title="До обліку майна">←</a>
+          <a className="h-back" href="/" title="До обліку майна" aria-label="До обліку майна"><Icon name="back" /></a>
           {tab === 'day' ? (
             <div className="h-hdate">
-              <button className="h-hnav" onClick={() => shiftDate(-1)} title="Попередній день" aria-label="Попередній день">‹</button>
+              <button className="h-hnav" onClick={() => shiftDate(-1)} title="Попередній день" aria-label="Попередній день"><Icon name="left" /></button>
               <button
                 className="h-hday"
                 onClick={() => setDate(today())}
@@ -4534,7 +4532,7 @@ export default function Osobyste() {
                 title="Наступний день"
                 aria-label="Наступний день"
               >
-                ›
+                <Icon name="chev" />
               </button>
             </div>
           ) : (
@@ -4550,7 +4548,7 @@ export default function Osobyste() {
               onClick={() => go('stats')}
               title="Днів поспіль — відкрити підсумки"
             >
-              ✦ <b>{streakOf(data.days, today()).n}</b>
+              серія <b>{streakOf(data.days, today()).n}</b>
             </button>
           ) : tab === 'code' ? (
             <span className="h-fire is-quiet" title="Пройдено уроків">
@@ -4607,7 +4605,7 @@ export default function Osobyste() {
 
       {/* Нижня панель на телефоні: щоденне — окремими кнопками, рідке —
           під «Ще», щоб не було шести дрібних цілей в один ряд. */}
-      <nav className="h-bnav">
+      <nav className="h-bnav" aria-label="Розділи">
         {BNAV[world].map((t) => (
           <button
             key={t.key}
@@ -4632,7 +4630,10 @@ export default function Osobyste() {
       {more && (
         <div className="h-sheet-bg" onClick={() => setMore(false)}>
           <div className="h-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="h-sheet-g" />
+            <div className="modal-head">
+              <h2>Ще</h2>
+              <button type="button" className="icon-btn" onClick={() => setMore(false)} aria-label="Закрити"><Icon name="x" /></button>
+            </div>
             {MORE[world].map((m) => (
               <button
                 key={m.key}
@@ -4642,7 +4643,7 @@ export default function Osobyste() {
                 {m.label}
               </button>
             ))}
-            <a className="h-sheet-b" href="/">← До обліку майна</a>
+            <a className="h-sheet-b" href="/"><Icon name="back" />До обліку майна</a>
             {BUILD && <div className="h-sheet-v">збірка {BUILD}</div>}
           </div>
         </div>

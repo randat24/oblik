@@ -10,12 +10,14 @@
 import { useState, useEffect, useCallback, useMemo, useRef, Fragment } from 'react';
 import {
   api, setOnUnauthed, saveFailed, todayStr, statusColor, photoSrc,
-  ToastCtx, useToast, ToastHost, useToasts, IconSearch, IconQr, parseCode, hhmm, rowLink,
-  QrScanner, Stat, Modal, PhotoField, useViewMode, ViewToggle, TableWrap,
-  DataTable, Totals, countBy, Combo, SearchBox, useNewRecordHotkey, useGrow,
+  ToastCtx, useToast, ToastHost, useToasts, parseCode, hhmm, LoadState,
+  QrScanner, Stat, Modal, PhotoField, useViewMode, ViewToggle,
+  DataTable, Totals, countBy, Combo, SearchBox, useNewRecordHotkey, useGrow, NameField,
   bagWord, dayWord, plural,
 } from '../components/base';
-import { SheetIcon, IconBoxes, IconShelf, IconRadio } from '../components/icons';
+import { Icon, SheetIcon } from '../components/icons';
+import { ask } from '../components/ask';
+import { forgetCached } from '../components/cached';
 import { OfflineBar } from '../components/offline-bar';
 import { toCsv, csvName, BOM } from '../lib/csv';
 import { headTags, accountingCol } from '../lib/cards';
@@ -27,7 +29,7 @@ import { DeliveryView } from '../components/dostavka';
 import { ZvView } from '../components/zv-view';
 import { InboxView } from '../components/inbox-view';
 
-const VERSION = 'v2.0';
+const VERSION = 'v2.1';
 // Vercel сам підставляє це під час збірки — видно, який код зараз живий
 const BUILD = (process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA || '').slice(0, 7);
 
@@ -144,72 +146,12 @@ function Login({ onOk, callsigns = [], expired = false, lastCallsign = '' }) {
   );
 }
 
-/* ---------- Нижня навігація для телефона ---------- */
-const IconHome = ({ size = 20 }) => (
-  <svg className="ico" viewBox="0 0 20 20" width={size} height={size} fill="none"
-    stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
-    <path d="M3 8.5 10 3l7 5.5V16a1 1 0 0 1-1 1h-3v-5H7v5H4a1 1 0 0 1-1-1z" />
-  </svg>
-);
-const IconList = ({ size = 20 }) => (
-  <svg className="ico" viewBox="0 0 20 20" width={size} height={size} fill="none"
-    stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
-    <path d="M7 5h10M7 10h10M7 15h10M3.5 5h.01M3.5 10h.01M3.5 15h.01" />
-  </svg>
-);
-const IconCheck = ({ size = 20 }) => (
-  <svg className="ico" viewBox="0 0 20 20" width={size} height={size} fill="none"
-    stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M4 10.5 8 14l8-8.5" />
-  </svg>
-);
-/* Іконки бічного меню. Один стиль: контур 1.6, квадрат 20, без заливки —
-   щоб у стовпчику вони читались як один набір, а не як збірна солянка. */
-const IconTruck = ({ size = 18 }) => (
-  <svg className="ico" viewBox="0 0 20 20" width={size} height={size} fill="none"
-    stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
-    <path d="M1.8 4.5h9.4v8.8H1.8zM11.2 7.6h3.3l3.7 3.1v2.6h-7z" />
-    <circle cx="5.4" cy="15.4" r="1.7" /><circle cx="14.2" cy="15.4" r="1.7" />
-  </svg>
-);
-const IconClock = ({ size = 18 }) => (
-  <svg className="ico" viewBox="0 0 20 20" width={size} height={size} fill="none"
-    stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
-    <circle cx="10" cy="10" r="7.3" /><path d="M10 5.6V10l3 1.8" />
-  </svg>
-);
-const IconGear = ({ size = 18 }) => (
-  <svg className="ico" viewBox="0 0 20 20" width={size} height={size} fill="none"
-    stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
-    <circle cx="10" cy="10" r="2.6" />
-    <path d="M10 2.3v2.1M10 15.6v2.1M3.9 3.9l1.5 1.5M14.6 14.6l1.5 1.5M2.3 10h2.1M15.6 10h2.1M3.9 16.1l1.5-1.5M14.6 5.4l1.5-1.5" />
-  </svg>
-);
-/* Лоток вхідних для повідомлень із Signal — не список, щоб у меню
-   не зливався з «Повторами» */
-const IconInbox = ({ size = 18 }) => (
-  <svg className="ico" viewBox="0 0 20 20" width={size} height={size} fill="none"
-    stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M2.5 11 4.8 4h10.4l2.3 7v4.5h-15zM2.5 11h4.3l1.2 2h4l1.2-2h4.3" />
-  </svg>
-);
-/* Гаманець для спільного фонду: купюра з монетою — не ящик і не коробка,
-   щоб у меню він не зливався з категоріями майна */
-const IconWallet = ({ size = 18 }) => (
-  <svg className="ico" viewBox="0 0 20 20" width={size} height={size} fill="none"
-    stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
-    <path d="M2.8 6.2a1.6 1.6 0 0 1 1.6-1.6h10.2a1.6 1.6 0 0 1 1.6 1.6v8.2a1.6 1.6 0 0 1-1.6 1.6H4.4a1.6 1.6 0 0 1-1.6-1.6z" />
-    <path d="M13.4 9.4h3.8v3h-3.8a1.5 1.5 0 0 1 0-3z" />
-    <path d="M2.8 7.6h10" />
-  </svg>
-);
-const IconLayers = ({ size = 18 }) => (
-  <svg className="ico" viewBox="0 0 20 20" width={size} height={size} fill="none"
-    stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
-    <path d="M10 2.8 17.4 7 10 11.2 2.6 7z" /><path d="M2.6 11.4 10 15.6l7.4-4.2" />
-  </svg>
-);
+/* Повні назви для заголовка: у меню вони коротші, щоб уміститись */
+const TITLES = {
+  search: 'Пошук і акти', zv: 'Майно звʼязку', inbox: 'Вхідні з Signal', log: 'Журнал змін',
+};
 
+/* ---------- Нижня навігація для телефона ---------- */
 /**
  * На телефоні верхній ряд вкладок доводилося гортати й тягтися вгору.
  * Головне тримаємо внизу під великим пальцем, решта — у списку «Ще».
@@ -218,19 +160,45 @@ function BottomNav({ view, sheets, onOpen, onScan, extra = [] }) {
   const [more, setMore] = useState(false);
   const is = (k) => view.kind === k;
 
+  useEffect(() => {
+    if (!more) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') setMore(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [more]);
+
+  // Два десятки розділів одним списком не прочитати: ділимо за тим, по що йдуть
+  const pick = (kinds) => kinds.map((k) => extra.find((e) => e.kind === k)).filter(Boolean)
+    .map((e) => ({ ...e, on: is(e.kind) }));
+  const groups = [
+    {
+      title: 'Майно',
+      list: [
+        ...sheets.map((s) => ({
+          label: s.name, icon: <SheetIcon name={s.name} />, on: view.name === s.name,
+          run: () => onOpen({ kind: s.kind, name: s.name }),
+        })),
+        ...pick(['zv']),
+      ],
+    },
+    { title: 'Робота', list: pick(['delivery', 'inbox', 'log', 'dupes']) },
+    { title: 'Інше', list: pick(['fund', 'people']) },
+  ];
+
   const items = [
-    { key: 'home', label: 'Головна', icon: <IconHome />, on: is('home'), run: () => onOpen({ kind: 'home', name: null }) },
-    { key: 'search', label: 'Пошук', icon: <IconSearch size={20} />, on: is('search'), run: () => onOpen({ kind: 'search', name: null }) },
-    { key: 'scan', label: 'Скан', icon: <IconQr size={20} />, on: false, run: onScan, accent: true },
-    { key: 'audit', label: 'Звірка', icon: <IconCheck />, on: is('audit'), run: () => onOpen({ kind: 'audit', name: null }) },
-    { key: 'more', label: 'Ще', icon: <IconList />, on: ['items', 'ledger', 'stock', 'warehouse', 'log', 'people', 'delivery', 'dupes', 'zv', 'inbox'].includes(view.kind), run: () => setMore(true) },
+    { key: 'home', label: 'Головна', icon: <Icon name="home" />, on: is('home'), run: () => onOpen({ kind: 'home', name: null }) },
+    { key: 'search', label: 'Пошук', icon: <Icon name="search" />, on: is('search'), run: () => onOpen({ kind: 'search', name: null }) },
+    { key: 'scan', label: 'Скан', icon: <Icon name="scan" />, on: false, run: onScan, accent: true },
+    { key: 'audit', label: 'Звірка', icon: <Icon name="check" />, on: is('audit'), run: () => onOpen({ kind: 'audit', name: null }) },
+    { key: 'more', label: 'Ще', icon: <Icon name="menu" />, on: ['items', 'ledger', 'stock', 'warehouse', 'log', 'people', 'delivery', 'dupes', 'zv', 'inbox'].includes(view.kind), run: () => setMore(true) },
   ];
 
   return (
     <>
-      <nav className="bnav">
+      <nav className="bnav" aria-label="Розділи">
         {items.map((it) => (
           <button key={it.key} className={'bnav-b' + (it.on ? ' on' : '') + (it.accent ? ' accent' : '')}
+            aria-current={it.on ? 'page' : undefined}
             onClick={it.run}>
             {it.icon}
             <span>{it.label}</span>
@@ -240,29 +208,29 @@ function BottomNav({ view, sheets, onOpen, onScan, extra = [] }) {
 
       {more && (
         <div className="overlay sheet-overlay" onClick={(e) => e.target === e.currentTarget && setMore(false)}>
-          <div className="sheet">
-            <div className="sheet-grab" />
-            <div className="sheet-title">Куди перейти</div>
-            <div className="sheet-list">
-              {sheets.map((s) => (
-                <button key={s.name}
-                  className={'sheet-i' + (view.name === s.name ? ' on' : '')}
-                  onClick={() => { setMore(false); onOpen({ kind: s.kind, name: s.name }); }}>
-                  {s.name}
-                </button>
-              ))}
-              {extra.map((e) => (
-                <button key={e.label}
-                  className={'sheet-i' + (e.kind === 'delivery' ? ' sheet-dlv' : '')
-                    + (view.kind === e.kind ? ' on' : '')}
-                  onClick={() => { setMore(false); e.run(); }}>
-                  {e.label}
-                </button>
-              ))}
+          <div className="sheet" role="dialog" aria-modal="true" aria-label="Куди перейти">
+            <div className="modal-head">
+              <h2>Куди перейти</h2>
+              <button type="button" className="icon-btn" onClick={() => setMore(false)} aria-label="Закрити">
+                <Icon name="x" />
+              </button>
             </div>
-            <button className="btn" style={{ width: '100%', marginTop: 12 }} onClick={() => setMore(false)}>
-              Закрити
-            </button>
+            {groups.map((g) => (
+              <section key={g.title}>
+                <h3 className="sheet-title">{g.title}</h3>
+                <div className="sheet-list">
+                  {g.list.map((e) => (
+                    <button key={e.label} className={'sheet-i' + (e.on ? ' on' : '')}
+                      aria-current={e.on ? 'page' : undefined}
+                      onClick={() => { setMore(false); e.run(); }}>
+                      {e.icon}
+                      <span>{e.label}</span>
+                      <Icon name="chev" />
+                    </button>
+                  ))}
+                </div>
+              </section>
+            ))}
           </div>
         </div>
       )}
@@ -271,29 +239,35 @@ function BottomNav({ view, sheets, onOpen, onScan, extra = [] }) {
 }
 
 
-function HomeView({ setState, onOpen, me }) {
+function HomeView({ setState, onOpen }) {
+  const [allAttn, setAllAttn] = useState(false);
   const [d, setD] = useState(null);
   const toast = useToast();
 
+  const [loadErr, setLoadErr] = useState(null);
   const load = useCallback(async () => {
     setState('завантаження…');
+    setLoadErr(null);
     try {
       setD(await api('/api/dashboard'));
       setState('синхронізовано');
     } catch (e) {
+      setLoadErr(e);
       setState('помилка: ' + e.message);
       if (e.offline) toast(e.message, { type: 'warn' });
     }
   }, [setState, toast]);
 
   useEffect(() => { load(); }, [load]);
-  if (!d) return <div className="loading">Завантаження…</div>;
+  if (!d) return <LoadState err={loadErr} onRetry={load} />;
 
   const attention = [];
   if (d.audit.open) {
     attention.push({
       key: 'audit',
-      text: `Звірка ${d.audit.open.id} триває — ${d.audit.open.scope}`,
+      icon: 'check',
+      title: `Звірка ${d.audit.open.id} триває`,
+      text: d.audit.open.scope,
       action: 'Продовжити',
       run: () => onOpen({ kind: 'audit', name: null }),
     });
@@ -302,7 +276,9 @@ function HomeView({ setState, onOpen, me }) {
     attention.push({
       key: 'lost',
       tone: 'bad',
-      text: `Втрачено: ${d.items.lost.length} — ${d.items.lost.slice(0, 3).map((x) => x.name).join(', ')}${d.items.lost.length > 3 ? '…' : ''}`,
+      icon: 'alert',
+      title: `Втрачено: ${d.items.lost.length}`,
+      text: `${d.items.lost.slice(0, 3).map((x) => x.name).join(', ')}${d.items.lost.length > 3 ? '…' : ''}`,
       action: 'Знайти',
       run: () => onOpen({ kind: 'search', name: null, q: 'Втрачено' }),
     });
@@ -317,8 +293,9 @@ function HomeView({ setState, onOpen, me }) {
     attention.push({
       key: 'cross',
       tone: 'bad',
-      text: `Один серійник у різних листах: ${d.items.cross.length} — `
-        + `${d.items.cross.slice(0, 3).map((x) => `${x.sn} (${x.sheets.join(' + ')})`).join(', ')}`
+      icon: 'copy',
+      title: `Один серійник у різних листах: ${d.items.cross.length}`,
+      text: `${d.items.cross.slice(0, 3).map((x) => `${x.sn} (${x.sheets.join(' + ')})`).join(', ')}`
         + `${d.items.cross.length > 3 ? '…' : ''}`,
       action: 'Розібрати',
       run: () => onOpen({ kind: 'dupes', name: null }),
@@ -327,7 +304,9 @@ function HomeView({ setState, onOpen, me }) {
   if (d.stock.unmarked) {
     attention.push({
       key: 'unmarked',
-      text: `На складі Рибаківки ${d.stock.unmarked} поз. без позначки обліку`,
+      icon: 'box',
+      title: `Без позначки обліку: ${d.stock.unmarked}`,
+      text: 'Майно Рибаківки',
       action: 'Відкрити',
       run: () => onOpen(STOCK_VIEW),
     });
@@ -335,7 +314,9 @@ function HomeView({ setState, onOpen, me }) {
   if (d.stock.empty.length) {
     attention.push({
       key: 'empty',
-      text: `Нульовий залишок: ${d.stock.empty.map((x) => x.name).slice(0, 3).join(', ')}${d.stock.empty.length > 3 ? '…' : ''}`,
+      icon: 'box',
+      title: `Нульовий залишок: ${d.stock.empty.length}`,
+      text: `${d.stock.empty.map((x) => x.name).slice(0, 3).join(', ')}${d.stock.empty.length > 3 ? '…' : ''}`,
       action: 'Відкрити',
       run: () => onOpen(STOCK_VIEW),
     });
@@ -343,7 +324,9 @@ function HomeView({ setState, onOpen, me }) {
   if (d.warehouse.stale.length) {
     attention.push({
       key: 'stale',
-      text: `Ящиків не чіпали понад 90 днів: ${d.warehouse.stale.length}`,
+      icon: 'arch',
+      title: `Давно не чіпали: ${d.warehouse.stale.length}`,
+      text: 'Ящики без руху понад 90 днів',
       action: 'Переглянути',
       run: () => onOpen({ kind: 'warehouse', name: 'Склад' }),
     });
@@ -354,8 +337,9 @@ function HomeView({ setState, onOpen, me }) {
     attention.push({
       key: 'dlvlate',
       tone: 'bad',
-      text: `Стоїть без руху: ${d.delivery.lateTotal} — ${l.what}${l.to ? ` для ${l.to}` : ''},`
-        + ` ${l.stage.toLowerCase()} ${l.days} ${dayWord(l.days)}`,
+      icon: 'truck',
+      title: `Стоїть без руху: ${d.delivery.lateTotal}`,
+      text: `${l.what}${l.to ? ` для ${l.to}` : ''}, ${l.stage.toLowerCase()} ${l.days} ${dayWord(l.days)}`,
       action: 'Доставки',
       run: () => onOpen(DELIVERY_VIEW),
     });
@@ -363,248 +347,164 @@ function HomeView({ setState, onOpen, me }) {
   if (!d.audit.open) {
     attention.push({
       key: 'newaudit',
-      text: d.audit.last
-        ? `Остання звірка — ${d.audit.last.date}, ${d.audit.last.scope}`
-        : 'Звірок ще не було',
+      icon: 'check',
+      tone: 'calm',
+      title: d.audit.last ? 'Остання звірка' : 'Звірок ще не було',
+      text: d.audit.last ? `${d.audit.last.date}, ${d.audit.last.scope}` : '',
       action: 'Почати звірку',
       run: () => onOpen({ kind: 'audit', name: null }),
     });
   }
 
+  // Найважливіше — вгорі: небезпечне раніше за нагадування
+  const rank = { bad: 0, calm: 2 };
+  attention.sort((a, b) => (rank[a.tone] ?? 1) - (rank[b.tone] ?? 1));
+  const shown = allAttn ? attention : attention.slice(0, 3);
+  const dlv = d.delivery;
+
+  const cats = [
+    ...d.items.perSheet.filter((s) => s.count > 0).map((s) => ({
+      key: s.name, name: s.name, n: s.count,
+      sub: `${s.available} в наявності · ${s.issued} на руках · ${s.booked} за документами`,
+      run: () => onOpen({ kind: 'items', name: s.name }),
+    })),
+    {
+      key: 'wh', name: 'Склад, ящики', n: d.warehouse.total, sub: 'ящиків',
+      run: () => onOpen({ kind: 'warehouse', name: 'Склад' }),
+    },
+    {
+      key: 'stock', name: 'Майно Рибаківки', n: d.stock.positions,
+      sub: `позицій, залишок ${d.stock.remainder} шт · ${d.stock.booked} за документами`,
+      run: () => onOpen(STOCK_VIEW),
+    },
+  ];
+
   return (
-    <>
-      {/* Заголовок сторінки за макетом: надпис, велика фраза, пояснення.
-          Три рядки замість одного — зате з них видно, де ти і що далі. */}
-      <div className="page-head">
-        <div>
-          <div className="eyebrow">Ваш робочий день</div>
-          <h2 className="page-h">{me ? <>Вітаю, {me}.</> : 'Тримайте все під контролем.'}</h2>
-          <p className="page-sub">Ось що зараз на обліку — майно, люди та рух в одному просторі.</p>
+    <div className="home">
+      <section>
+        <h2 className="sec-t">Потребує уваги <span>{attention.length}</span></h2>
+        <div className="attn-list">
+          {shown.map((a) => (
+            <div className={'attn' + (a.tone ? ' attn-' + a.tone : '')} key={a.key}>
+              <span className="attn-i"><Icon name={a.icon} /></span>
+              <span className="attn-text"><b>{a.title}</b>{a.text && <span>{a.text}</span>}</span>
+              <button type="button" className="act-btn" onClick={a.run}>{a.action}</button>
+            </div>
+          ))}
         </div>
-      </div>
+        {attention.length > 3 && (
+          <button type="button" className="act-btn attn-all" aria-expanded={allAttn} onClick={() => setAllAttn((v) => !v)}>
+            {allAttn ? 'Лише головне' : `Усі ${attention.length}`}
+          </button>
+        )}
+      </section>
 
-      <div className="stats">
-        <Stat label="Усього одиниць" value={d.items.total}
-          sub="радейки, ПНВ, теплаки, автомобільні, Кропива" />
-        <Stat label="В наявності" value={d.items.available} tone="ok"
-          sub="статус «КСП» або «Склад»" />
-        <Stat label="На руках" value={d.items.issued}
-          sub="статус «Видано»" />
-        <Stat label="За документами" value={d.items.booked} tone="ok"
-          sub="«на обліку» або тип «Учт.»" />
-      </div>
-
-      <div className="section">
-        <h3 className="sec">За категоріями</h3>
-        <TableWrap>
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Категорія</th>
-                <th className="col-num">Усього</th>
-                <th className="col-num">В наявності</th>
-                <th className="col-num">На руках</th>
-                <th className="col-num">За док.</th>
-                <th><span className="sr-only">Дії</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {d.items.perSheet.filter((s) => s.count > 0).map((s) => (
-                <tr key={s.name} {...rowLink(() => onOpen({ kind: 'items', name: s.name }))}>
-                  <td className="col-name">
-                    <span className="cat"><i className="cat-i"><SheetIcon name={s.name} size={17} /></i>{s.name}</span>
-                  </td>
-                  <td className="col-num col-strong">{s.count}</td>
-                  <td className="col-num" style={{ color: 'var(--green)' }}>{s.available}</td>
-                  <td className="col-num">{s.issued}</td>
-                  <td className="col-num" style={{ color: 'var(--amber)' }}>{s.booked}</td>
-                  <td className="col-act">
-                    <button className="act-btn" onClick={(e) => {
-                      e.stopPropagation();
-                      onOpen({ kind: 'items', name: s.name });
-                    }}>Відкрити</button>
-                  </td>
-                </tr>
-              ))}
-              <tr>
-                <td className="col-name">
-                  <span className="cat"><i className="cat-i"><IconBoxes size={17} /></i>Склад — ящики</span>
-                </td>
-                <td className="col-num col-strong">{d.warehouse.total}</td>
-                <td className="col-num">—</td>
-                <td className="col-num">—</td>
-                <td className="col-num">—</td>
-                <td className="col-act">
-                  <button className="act-btn" onClick={(e) => {
-                    e.stopPropagation();
-                    onOpen({ kind: 'warehouse', name: 'Склад' });
-                  }}>Відкрити</button>
-                </td>
-              </tr>
-              <tr>
-                <td className="col-name">
-                  <span className="cat"><i className="cat-i"><IconShelf size={17} /></i>Майно Рибаківки</span>
-                </td>
-                <td className="col-num col-strong">{d.stock.positions}</td>
-                <td className="col-num" style={{ color: 'var(--green)' }}>{d.stock.remainder}</td>
-                <td className="col-num">—</td>
-                <td className="col-num" style={{ color: 'var(--amber)' }}>{d.stock.booked}</td>
-                <td className="col-act">
-                  <button className="act-btn" onClick={(e) => {
-                    e.stopPropagation();
-                    onOpen(STOCK_VIEW);
-                  }}>Відкрити</button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </TableWrap>
-        <div className="totals" style={{ marginTop: 8 }}>
-          <span>У «В наявності» для Рибаківки — залишок у штуках, а не кількість позицій</span>
+      <section>
+        <h2 className="sec-t">Швидкі дії</h2>
+        <div className="quick">
+          <button type="button" onClick={() => onOpen({ kind: 'search', name: null, act: 'issue' })}><Icon name="out" />Видати</button>
+          <button type="button" onClick={() => onOpen({ kind: 'search', name: null, act: 'accept' })}><Icon name="in" />Прийняти</button>
+          <button type="button" onClick={() => onOpen({ kind: 'audit', name: null })}><Icon name="check" />Звірка</button>
         </div>
-      </div>
+      </section>
 
-      {/* Доставки. На головній важливо не скільки коробок узагалі, а що
-          зараз у дорозі й скільки місць ще везти: одна посилка може бути
-          трьома каністрами, з яких дві ще на точці вильоту. */}
-      {d.delivery && (
-        <div className="section">
-          <h3 className="sec">Доставки<span className="count">{d.delivery.onWay}</span></h3>
-
-          {/* Головне число тут — місця, а не посилки. «Вода, 3 шт» їде однією
-              карткою, а прибуває трьома приїздами: питання «скільки ще
-              везти» посилками завжди «одна», хоч дві третини вже на місці. */}
-          <div className="totals">
-            <span>Місць у дорозі <b>{d.delivery.places.left}</b>{' '}
-              <span className="totals-of">з {d.delivery.places.total}</span>
-              {d.delivery.kg > 0 ? ` · ${d.delivery.kg} кг` : ''}</span>
-            <span className="totals-sep">·</span>
-            <span>Посилок <b>{d.delivery.onWay}</b>
-              {d.delivery.places.split > 0 && (
-                <span className="totals-of"> · {d.delivery.places.split} їде частинами</span>
-              )}
-            </span>
-            {d.delivery.hot.places > 0 && (
-              <>
-                <span className="totals-sep">·</span>
-                <span style={{ color: 'var(--amber)' }}>
-                  В першу чергу <b>{d.delivery.hot.places}</b>
-                  <span className="totals-of"> {bagWord(d.delivery.hot.places)}</span>
-                  {d.delivery.hot.kg > 0 ? ` · ${d.delivery.hot.kg} кг` : ''}
-                </span>
-              </>
-            )}
-            <span className="totals-sep">·</span>
-            <span>Доставлено місць <b>{d.delivery.donePlaces}</b>{' '}
-              <span className="totals-of">посилок за тиждень {d.delivery.week}</span></span>
-            {d.delivery.lost.places > 0 && (
-              <>
-                <span className="totals-sep">·</span>
-                <span style={{ color: 'var(--red)' }}>
-                  Втрачено <b>{d.delivery.lost.places}</b>
-                  {d.delivery.lost.kg > 0 ? ` · ${d.delivery.lost.kg} кг` : ''}
-                </span>
-              </>
-            )}
-          </div>
-
-          <div className="chips">
-            {d.delivery.urgent.slice(0, 4).map((x, i) => (
-              <button type="button" className="chip dlv-prio-chip on" key={'u' + i}
-                onClick={() => onOpen(DELIVERY_VIEW)}
-                title={[x.stage, x.names.length && x.names.join(', '), x.kg && `${x.kg} кг`]
-                  .filter(Boolean).join(' · ')}>
-                {x.what}{x.to ? ` → ${x.to}` : ''}
-                <b style={{ marginLeft: 5 }}>{x.places}</b>
-              </button>
-            ))}
-            {d.delivery.byStage.filter((s) => s.n > 0).map((s) => (
-              <button type="button" className="chip" key={s.key} onClick={() => onOpen(DELIVERY_VIEW)}>
-                {s.label}<span className="count">{s.n}</span>
-              </button>
-            ))}
-            {d.delivery.points.map((x) => (
-              <button type="button" className="chip" key={'p' + x.name} style={{ color: 'var(--blue)' }}
-                onClick={() => onOpen(DELIVERY_VIEW)}
-                title={`${x.places} місць у ${x.n} посилках`}>
-                → {x.name} <b style={{ marginLeft: 4 }}>{x.places}</b>
-                {x.places !== x.n && <span className="totals-of"> / {x.n}</span>}
-              </button>
-            ))}
-          </div>
-
-          {d.delivery.open.length > 0 && (
-            <TableWrap>
-              <table className="data-table" style={{ marginTop: 10 }}>
-                <thead>
-                  <tr>
-                    <th>Посилка</th>
-                    <th>Кому</th>
-                    <th className="col-num">Місць</th>
-                    <th className="col-num">Везти, кг</th>
-                    <th>Ще не поставлено</th>
-                    <th><span className="sr-only">Дії</span></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {d.delivery.open.map((x, i) => (
-                    <tr key={i} {...rowLink(() => onOpen(DELIVERY_VIEW))}>
-                      <td className="col-name">{x.what}</td>
-                      <td>{x.to || '—'}</td>
-                      <td className="col-num col-strong" style={{ color: 'var(--amber)' }}>
-                        {x.done} з {x.total}
-                      </td>
-                      <td className="col-num">{x.kgLeft ?? '—'}</td>
-                      <td>{x.left.join(', ')}</td>
-                      <td className="col-act">
-                        <button className="act-btn" onClick={(e) => {
-                          e.stopPropagation();
-                          onOpen(DELIVERY_VIEW);
-                        }}>Відкрити</button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </TableWrap>
-          )}
-
-          <button className="act-btn" style={{ marginTop: 8 }}
-            onClick={() => onOpen(DELIVERY_VIEW)}>Усі доставки</button>
+      <section>
+        <h2 className="sec-t">На обліку</h2>
+        <div className="stats">
+          <Stat label="Усього одиниць" value={d.items.total} sub="без складу й Рибаківки" />
+          <Stat label="В наявності" value={d.items.available} tone="ok" sub="КСП або склад" />
+          <Stat label="На руках" value={d.items.issued} sub="видано" />
+          <Stat label="За документами" value={d.items.booked} sub="на обліку або «Учт.»" />
         </div>
-      )}
+      </section>
+
+      <section>
+        <h2 className="sec-t">За категоріями</h2>
+        <div className="rows">
+          {cats.map((c) => (
+            <button type="button" className="row-i" key={c.key} onClick={c.run}>
+              <SheetIcon name={c.name} />
+              <span className="row-t"><b>{c.name}</b><span>{c.sub}</span></span>
+              <strong>{c.n}</strong>
+              <Icon name="chev" />
+            </button>
+          ))}
+        </div>
+      </section>
 
       {d.items.byStatus.length > 0 && (
-        <div className="section">
-          <h3 className="sec">За статусами</h3>
+        <section>
+          <h2 className="sec-t">За статусами</h2>
           <div className="chips">
             {d.items.byStatus.map(([s, n]) => (
-              <button type="button" className="chip" key={s} style={{ color: statusColor(s), borderColor: 'var(--line)' }}
-                onClick={() => onOpen({ kind: 'search', name: null, q: s })}>
-                {s} <b style={{ marginLeft: 4 }}>{n}</b>
+              <button type="button" className="chip" key={s} onClick={() => onOpen({ kind: 'search', name: null, q: s })}>
+                {s}<span className="count">{n}</span>
               </button>
             ))}
           </div>
-        </div>
+        </section>
       )}
 
-      {attention.length > 0 && (
-        <div className="section">
-          <h3 className="primary">Потребує уваги<span className="count">{attention.length}</span></h3>
-          <div className="attn-list">
-            {attention.map((a) => (
-              <div className={'attn' + (a.tone === 'bad' ? ' attn-bad' : '')} key={a.key}>
-                <span className="attn-text">{a.text}</span>
-                <button className="act-btn" onClick={a.run}>{a.action}</button>
-              </div>
-            ))}
+      {/* Доставки. Головне число тут — місця, а не посилки. «Вода, 3 шт» їде
+          однією карткою, а прибуває трьома приїздами: питання «скільки ще
+          везти» посилками завжди «одна», хоч дві третини вже на місці. */}
+      {dlv && (
+        <section>
+          <h2 className="sec-t">Доставки <span>{dlv.onWay}</span></h2>
+          <div className="home-dlv">
+            <div className="home-dlv-h">
+              <span className="row-t">
+                <b>Ще везти {dlv.places.left} з {dlv.places.total} {bagWord(dlv.places.total)}</b>
+                <span>
+                  Посилок у дорозі {dlv.onWay}
+                  {dlv.kg > 0 && `, ${dlv.kg} кг`}
+                  {dlv.places.split > 0 && `, частинами їде ${dlv.places.split}`}
+                </span>
+                <span>Доставлено місць {dlv.donePlaces}, посилок за тиждень {dlv.week}</span>
+              </span>
+              <button type="button" className="act-btn" onClick={() => onOpen(DELIVERY_VIEW)}>Усі доставки</button>
+            </div>
+            <div className="tags">
+              {dlv.hot.places > 0 && (
+                <span className="tag-s t-warn">
+                  В першу чергу: {dlv.hot.places} {bagWord(dlv.hot.places)}{dlv.hot.kg > 0 && `, ${dlv.hot.kg} кг`}
+                </span>
+              )}
+              {dlv.lost.places > 0 && (
+                <span className="tag-s t-bad">Втрачено: {dlv.lost.places}{dlv.lost.kg > 0 && `, ${dlv.lost.kg} кг`}</span>
+              )}
+              {dlv.byStage.filter((s) => s.n > 0).map((s) => (
+                <span className="tag-s" key={s.key}>{s.label}: {s.n}</span>
+              ))}
+              {dlv.points.map((x) => (
+                <span className="tag-s t-info" key={x.name}>Для {x.name}: {x.places} {bagWord(x.places)}</span>
+              ))}
+            </div>
+            {dlv.urgent.length > 0 && (
+              <p>В першу чергу: {dlv.urgent.slice(0, 4).map((x) => `${x.what}${x.to ? ` для ${x.to}` : ''} (${x.places})`).join(', ')}</p>
+            )}
           </div>
-        </div>
+          {dlv.open.length > 0 && (
+            <div className="rows">
+              {dlv.open.map((x, i) => (
+                <button type="button" className="row-i" key={i} onClick={() => onOpen(DELIVERY_VIEW)}>
+                  <Icon name="truck" />
+                  <span className="row-t">
+                    <b>{x.what}{x.to ? ` для ${x.to}` : ''}</b>
+                    <span>{x.done} з {x.total} місць{x.kgLeft != null && `, везти ще ${x.kgLeft} кг`}</span>
+                    {x.left.length > 0 && <span>Лишилось: {x.left.join(', ')}</span>}
+                  </span>
+                  <Icon name="chev" />
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
       )}
 
       <div className="home-cols">
-        <div className="section">
-          <h3 className="sec">Останні дії<span className="count">{d.log.length}</span></h3>
+        <section>
+          <h2 className="sec-t">Останні дії</h2>
           {d.log.length === 0 ? (
             <div className="empty">Поки порожньо</div>
           ) : (
@@ -634,14 +534,14 @@ function HomeView({ setState, onOpen, me }) {
               ))}
             </div>
           )}
-          <button className="act-btn" style={{ marginTop: 8 }}
+          <button className="act-btn"
             onClick={() => onOpen({ kind: 'log', name: null })}>
             Весь журнал
           </button>
-        </div>
+        </section>
 
-        <div className="section">
-          <h3 className="sec">Останні акти<span className="count">{d.acts.length}</span></h3>
+        <section>
+          <h2 className="sec-t">Останні акти</h2>
           {d.acts.length === 0 ? (
             <div className="empty">Актів ще немає</div>
           ) : (
@@ -649,13 +549,13 @@ function HomeView({ setState, onOpen, me }) {
               {d.acts.map((a, i) => <ActRow key={i} act={a} onPhoto={() => {}} />)}
             </div>
           )}
-          <button className="act-btn" style={{ marginTop: 8 }}
+          <button className="act-btn"
             onClick={() => onOpen({ kind: 'search', name: null })}>
             Пошук і акти
           </button>
-        </div>
+        </section>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -727,7 +627,7 @@ function SpBlock({ toast, setState }) {
                 style={{ maxWidth: 220 }}
               />
               <button
-                className="btn"
+                className="btn btn-2"
                 disabled={busy || !(name[kind.key] || '').trim()}
                 onClick={async () => {
                   const v = (name[kind.key] || '').trim();
@@ -736,7 +636,7 @@ function SpBlock({ toast, setState }) {
                   }
                 }}
               >
-                + Додати
+                <Icon name="plus" />Додати
               </button>
               <div className="spacer" />
               <span className="pill">{live} з {list.length} у переліку</span>
@@ -767,7 +667,7 @@ function SpBlock({ toast, setState }) {
                         onClick={() => { setEdit({ key: kind.key, row: p.row }); setEditName(p.name); }}>
                         Перейменувати
                       </button>
-                      <button className={'act-btn ' + (p.active ? 'act-del' : 'act-accept')} disabled={busy}
+                      <button className={'act-btn ' + (p.active ? '' : 'act-accept')} disabled={busy}
                         onClick={() => call(
                           { method: 'PATCH', body: { key: kind.key, row: p.row, active: !p.active } },
                           p.active ? `${p.name} більше не пропонується` : `${p.name} знову в переліку`
@@ -792,19 +692,22 @@ function PeopleView({ setState }) {
   const [pinFor, setPinFor] = useState(null);
   const toast = useToast();
 
+  const [loadErr, setLoadErr] = useState(null);
   const load = useCallback(async () => {
     setState('завантаження…');
+    setLoadErr(null);
     try {
       setData(await api('/api/people'));
       setState('синхронізовано');
     } catch (e) {
+      setLoadErr(e);
       setState('помилка: ' + e.message);
     }
   }, [setState]);
 
 
   useEffect(() => { load(); }, [load]);
-  if (!data) return <div className="loading">Завантаження…</div>;
+  if (!data) return <LoadState err={loadErr} onRetry={load} />;
 
   const patch = async (row, body, okText) => {
     try {
@@ -823,7 +726,7 @@ function PeopleView({ setState }) {
       <div className="sec-h">Люди</div>
       <div className="toolbar">
         <div className="spacer" />
-        <button className="btn" onClick={() => setAdding(true)}>+ Додати людину</button>
+        <button className="btn" onClick={() => setAdding(true)}><Icon name="plus" />Додати людину</button>
       </div>
 
       <Totals parts={[
@@ -869,7 +772,7 @@ function PeopleView({ setState }) {
                   p.role === 'admin' ? 'Тепер користувач' : 'Тепер адміністратор')}>
                   {p.role === 'admin' ? 'Зробити користувачем' : 'Зробити адміном'}
                 </button>
-                <button className={'act-btn ' + (p.active ? 'act-del' : 'act-accept')}
+                <button className={'act-btn ' + (p.active ? '' : 'act-accept')}
                   onClick={() => patch(p.row, { active: !p.active }, p.active ? 'Доступ вимкнено' : 'Доступ увімкнено')}>
                   {p.active ? 'Вимкнути' : 'Увімкнути'}
                 </button>
@@ -1058,7 +961,7 @@ const BOX_ACTIONS = {
 
 /** Скільки лежить на місці — головне число, яке треба бачити з першого погляду */
 function BoxLeft({ line }) {
-  const color = line.left > 0 ? 'var(--green)' : 'var(--red)';
+  const color = line.left > 0 ? 'var(--text)' : 'var(--red)';
   return (
     <span className="box-left" style={{ color }}>
       {line.left}<span className="box-of"> з {line.total}</span>
@@ -1287,6 +1190,9 @@ export default function Home({ startView }) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // вік збережених даних — про відкритий розділ, а не про попередній
+  useEffect(() => { forgetCached(); }, [view]);
+
   // адреса має відповідати вкладці, щоб склад можна було надіслати посиланням
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -1393,20 +1299,20 @@ export default function Home({ startView }) {
    * списки встигали розʼїхатись — тепер розʼїхатись нема чому.
    */
   const nav = [
-    { kind: 'home', label: 'Огляд', icon: <IconHome size={18} />, on: view.kind === 'home' },
-    { kind: 'search', label: 'Пошук', icon: <IconSearch size={18} />, on: view.kind === 'search' },
+    { kind: 'home', label: 'Огляд', icon: <Icon name="home" />, on: view.kind === 'home' },
+    { kind: 'search', label: 'Пошук', icon: <Icon name="search" />, on: view.kind === 'search' },
     ...sheets.map((s) => ({
       kind: s.kind, name: s.name, label: s.name, icon: <SheetIcon name={s.name} />,
       on: view.name === s.name,
     })),
-    { kind: 'delivery', label: 'Доставки', icon: <IconTruck />, on: view.kind === 'delivery', dot: true },
-    { kind: 'zv', label: 'Звʼязок', icon: <IconRadio />, on: view.kind === 'zv' },
-    { kind: 'inbox', label: 'Вхідні', icon: <IconInbox />, on: view.kind === 'inbox' },
-    { kind: 'log', label: 'Журнал', icon: <IconClock />, on: view.kind === 'log' },
-    { kind: 'audit', label: 'Звірка', icon: <IconCheck size={18} />, on: view.kind === 'audit' },
-    { kind: 'dupes', label: 'Повтори', icon: <IconList size={18} />, on: view.kind === 'dupes' },
+    { kind: 'delivery', label: 'Доставки', icon: <Icon name="truck" />, on: view.kind === 'delivery', dot: true },
+    { kind: 'zv', label: 'Звʼязок', icon: <Icon name="radio" />, on: view.kind === 'zv' },
+    { kind: 'inbox', label: 'Вхідні', icon: <Icon name="inbox" />, on: view.kind === 'inbox' },
+    { kind: 'log', label: 'Журнал', icon: <Icon name="clock" />, on: view.kind === 'log' },
+    { kind: 'audit', label: 'Звірка', icon: <Icon name="check" />, on: view.kind === 'audit' },
+    { kind: 'dupes', label: 'Повтори', icon: <Icon name="copy" />, on: view.kind === 'dupes' },
     ...(me.role === 'admin'
-      ? [{ kind: 'people', label: 'Налаштування', icon: <IconGear />, on: view.kind === 'people' }]
+      ? [{ kind: 'people', label: 'Налаштування', icon: <Icon name="gear" />, on: view.kind === 'people' }]
       : []),
   ];
   /* Фонд живе окремою адресою, бо відкритий без входу: вести його
@@ -1428,7 +1334,7 @@ export default function Home({ startView }) {
           </div>
 
           <div className="side-ws">
-            <span className="side-ws-i" aria-hidden="true"><IconLayers /></span>
+            <span className="side-ws-i" aria-hidden="true"><Icon name="box" /></span>
             <div className="side-ws-t">
               <strong>Робочий простір</strong>
               <small>{me.callsign || 'спільний вхід'}</small>
@@ -1452,7 +1358,7 @@ export default function Home({ startView }) {
           </nav>
 
           <a className="nav-item" href={FUND_HREF}>
-            <IconWallet />
+            <Icon name="wallet" />
             <span>Спільний фонд</span>
           </a>
 
@@ -1464,26 +1370,26 @@ export default function Home({ startView }) {
 
         <div className="shell">
           <div className="topbar" role="banner">
-            <h1 className="sr-only">{here ? here.label : 'Огляд'}</h1>
             <div className="crumb">
               <span className="mobile-mark" aria-hidden="true">О</span>
               <span className="crumb-root">Облік майна</span>
               <i className="slash" aria-hidden="true">/</i>
-              <strong>{here ? here.label : 'Огляд'}</strong>
+              <h1>{TITLES[view.kind] || here?.label || 'Огляд'}</h1>
             </div>
             <div className="top-acts">
               <div className="state">
                 {state}
               </div>
               <button className="top-search" onClick={() => setPalette(true)} title="Пошук та дії">
-                <IconSearch size={16} />
+                <Icon name="search" />
                 <span className="top-search-t">Знайти в просторі</span>
                 <kbd>⌘K</kbd>
               </button>
-              <button className="icon-btn" onClick={() => setScan(true)} title="Сканувати QR" aria-label="Сканувати QR">
-                <IconQr size={17} />
+              <button className="icon-btn top-scan" onClick={() => setScan(true)} title="Сканувати QR" aria-label="Сканувати QR">
+                <Icon name="scan" />
               </button>
               <div className="who">
+                {me.callsign && <span className="who-name">{me.callsign}</span>}
                 {me.expires > 0 && (
                   <span className="who-till" title="Сесія діє до цієї години, далі — знову PIN">
                     до {hhmm(me.expires)}
@@ -1498,7 +1404,7 @@ export default function Home({ startView }) {
                     loadMe();
                   }}
                 >
-                  вийти
+                  Вийти
                 </button>
                 <span className="avatar" title={me.role === 'admin' ? 'Адміністратор' : 'Користувач'}>
                   {initials}
@@ -1511,7 +1417,7 @@ export default function Home({ startView }) {
             <h2 className="sr-only">Вміст розділу</h2>
 
         {view.kind === 'home' && (
-          <HomeView setState={setState} onOpen={setView} me={me.callsign} />
+          <HomeView setState={setState} onOpen={setView} />
         )}
         {view.kind === 'search' && (
           <SearchView
@@ -1555,16 +1461,17 @@ export default function Home({ startView }) {
         onOpen={setView}
         onScan={() => setScan(true)}
         extra={[
-          { label: 'Доставки', kind: 'delivery', run: () => setView({ kind: 'delivery', name: null }) },
-          { label: 'Майно звʼязку', kind: 'zv', run: () => setView(ZV_VIEW) },
-          { label: 'Вхідні з Signal', kind: 'inbox', run: () => setView(INBOX_VIEW) },
-          { label: 'Журнал змін', kind: 'log', run: () => setView({ kind: 'log', name: null }) },
+          { label: 'Доставки', kind: 'delivery', icon: <Icon name="truck" />, run: () => setView({ kind: 'delivery', name: null }) },
+          { label: 'Майно звʼязку', kind: 'zv', icon: <Icon name="radio" />, run: () => setView(ZV_VIEW) },
+          { label: 'Вхідні з Signal', kind: 'inbox', icon: <Icon name="inbox" />, run: () => setView(INBOX_VIEW) },
+          { label: 'Журнал змін', kind: 'log', icon: <Icon name="clock" />, run: () => setView({ kind: 'log', name: null }) },
+          { label: 'Повтори', kind: 'dupes', icon: <Icon name="copy" />, run: () => setView({ kind: 'dupes', name: null }) },
           ...(me.role === 'admin'
-            ? [{ label: 'Налаштування', kind: 'people', run: () => setView({ kind: 'people', name: null }) }]
+            ? [{ label: 'Налаштування', kind: 'people', icon: <Icon name="gear" />, run: () => setView({ kind: 'people', name: null }) }]
             : []),
           /* бічна панель на телефоні схована, тож без цього рядка фонду
              звідси було не дістатись. Перехід повний: фонд — окрема адреса */
-          { label: 'Спільний фонд', kind: 'fund', run: () => { window.location.href = FUND_HREF; } },
+          { label: 'Спільний фонд', kind: 'fund', icon: <Icon name="wallet" />, run: () => { window.location.href = FUND_HREF; } },
         ]}
       />
 
@@ -1732,10 +1639,10 @@ function SearchView({ setState, onOpen, initialQuery, autoAct, me = '' }) {
   return (
     <>
       <div className="toolbar">
-        <SearchBox value={q} onChange={setQ} placeholder="S/N, позивний, модель, акт, місце..." autoFocus />
+        <SearchBox value={q} onChange={setQ} placeholder="S/N, позивний, модель, акт" autoFocus />
         <div className="spacer" />
-        <button className="btn btn-accept" onClick={() => openAct('accept')}>Прийняти</button>
-        <button className="btn" onClick={() => openAct('issue')}>Видати</button>
+        <button className="btn btn-2" onClick={() => openAct('accept')}><Icon name="in" />Прийняти</button>
+        <button className="btn btn-2" onClick={() => openAct('issue')}><Icon name="out" />Видати</button>
       </div>
 
       {/*
@@ -1777,17 +1684,17 @@ function SearchView({ setState, onOpen, initialQuery, autoAct, me = '' }) {
               <div className="result-head">
                 <span className="badge">{r.sheet}</span>
                 {r.matchedValue && (
-                  <span style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--amber)' }}>
+                  <span className="res-m">
                     {r.matchedValue}
                   </span>
                 )}
                 {r.status && (
-                  <span style={{ fontFamily: 'var(--mono)', fontSize: '.8rem', fontWeight: 700, color: statusColor(r.status) }}>
+                  <span className="res-st" style={{ color: statusColor(r.status) }}>
                     {r.status}
                   </span>
                 )}
-                {r.who && <span style={{ fontFamily: 'var(--mono)', fontSize: '.8rem' }}>→ {r.who}</span>}
-                <span style={{ marginLeft: 'auto', fontFamily: 'var(--mono)', fontSize: '.7rem', color: 'var(--muted)' }}>
+                {r.who && <span className="res-st">→ {r.who}</span>}
+                <span className="res-r">
                   ряд. {r.row}
                 </span>
               </div>
@@ -1825,14 +1732,11 @@ function SearchView({ setState, onOpen, initialQuery, autoAct, me = '' }) {
               <div className="result-head">
                 {r.to && <span className="badge">{r.to}</span>}
                 <span style={{ fontWeight: 600 }}>{r.what}</span>
-                <span style={{
-                  fontFamily: 'var(--mono)', fontSize: '.8rem', fontWeight: 700,
-                  color: r.done ? 'var(--green)' : 'var(--amber)',
-                }}>
+                <span className="res-st" style={{ color: r.done ? 'var(--green)' : 'var(--blue)' }}>
                   {r.stage}
                 </span>
                 {r.date && (
-                  <span style={{ marginLeft: 'auto', fontFamily: 'var(--mono)', fontSize: '.7rem', color: 'var(--muted)' }}>
+                  <span className="res-r">
                     {r.date.split(' ')[0]}
                   </span>
                 )}
@@ -1871,10 +1775,7 @@ function SearchView({ setState, onOpen, initialQuery, autoAct, me = '' }) {
                 <span className="badge">{r.boxKind || 'ящик'} {r.box}</span>
                 <span style={{ fontWeight: 600 }}>{r.name}</span>
                 {r.accounting && (
-                  <span style={{
-                    fontFamily: 'var(--mono)', fontSize: '.74rem', fontWeight: 700,
-                    color: r.accounting === 'Облікове' ? 'var(--green)' : 'var(--gray)',
-                  }}>
+                  <span className="res-st" style={{ color: r.accounting === 'Облікове' ? 'var(--green)' : 'var(--gray)' }}>
                     {r.accounting}
                   </span>
                 )}
@@ -1915,17 +1816,14 @@ function SearchView({ setState, onOpen, initialQuery, autoAct, me = '' }) {
             <div className="result" key={r.row}>
               <div className="result-head">
                 <span className="badge">{r.category || 'без категорії'}</span>
-                <span style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--amber)' }}>{r.id}</span>
+                <span className="res-m">{r.id}</span>
                 <span style={{ fontWeight: 600 }}>{r.name}</span>
                 {r.accounting && (
-                  <span style={{
-                    fontFamily: 'var(--mono)', fontSize: '.74rem', fontWeight: 700,
-                    color: r.accounting === 'Облікове' ? 'var(--green)' : 'var(--gray)',
-                  }}>
+                  <span className="res-st" style={{ color: r.accounting === 'Облікове' ? 'var(--green)' : 'var(--gray)' }}>
                     {r.accounting}
                   </span>
                 )}
-                <span style={{ marginLeft: 'auto', fontFamily: 'var(--mono)', fontSize: '.8rem', fontWeight: 700, color: r.remainder > 0 ? 'var(--green)' : 'var(--red)' }}>
+                <span className="res-r res-n" style={{ color: r.remainder > 0 ? 'var(--text)' : 'var(--red)' }}>
                   залишок {r.remainder} {r.unit}
                 </span>
               </div>
@@ -2041,8 +1939,8 @@ function PhotoLightbox({ act, onClose }) {
       <div style={{ textAlign: 'center' }}>
         <img src={photoSrc(act.photo)} alt=""
           style={{ maxWidth: '96vw', maxHeight: '80vh', objectFit: 'contain' }} />
-        <div style={{ fontFamily: 'var(--mono)', marginTop: 12 }}>{act.kind}: {act.titles}</div>
-        <button className="btn" style={{ marginTop: 12 }} onClick={onClose}>Закрити</button>
+        <div className="zoom-t">{act.kind}: {act.titles}</div>
+        <button className="btn btn-2" style={{ marginTop: 12 }} onClick={onClose}>Закрити</button>
       </div>
     </div>
   );
@@ -2132,13 +2030,16 @@ function ItemsView({ name, setState, focusRow, onOpen }) {
   }, [dupes]);
   const extra = dupeCount(dupes);
 
+  const [loadErr, setLoadErr] = useState(null);
   const load = useCallback(async () => {
     setState('завантаження…');
+    setLoadErr(null);
     try {
       const d = await api('/api/sheet?name=' + encodeURIComponent(name));
       setData(d);
       setState('синхронізовано');
     } catch (e) {
+      setLoadErr(e);
       setState('помилка: ' + e.message);
     }
   }, [name, setState]);
@@ -2155,7 +2056,7 @@ function ItemsView({ name, setState, focusRow, onOpen }) {
     return () => { clearTimeout(t); clearTimeout(clear); };
   }, [data, focusRow]);
 
-  if (!data) return <div className="loading">Завантаження…</div>;
+  if (!data) return <LoadState err={loadErr} onRetry={load} />;
 
   const {
     headers, items, cols, statusOptions, typeOptions, whereOptions,
@@ -2238,12 +2139,10 @@ function ItemsView({ name, setState, focusRow, onOpen }) {
             ) : (
               <span className="id-badge" title={'Рядок у таблиці: ' + it.row}>{it.row}</span>
             )}
-            <input
-              className="ghost big"
-              type="text"
-              defaultValue={it.values[nameIdx]}
+            <NameField
+              value={it.values[nameIdx]}
               placeholder={headers[nameIdx] || 'Назва'}
-              onBlur={(e) => e.target.value !== it.values[nameIdx] && save(it.row, nameIdx, e.target.value, it.values[nameIdx])}
+              onDone={(v) => v !== it.values[nameIdx] && save(it.row, nameIdx, v, it.values[nameIdx])}
             />
           </div>
           {snIdx >= 0 && (
@@ -2389,7 +2288,7 @@ function ItemsView({ name, setState, focusRow, onOpen }) {
             <button
               className="act-btn act-return"
               onClick={async () => {
-                if (!confirm('Прийняти на КСП? Отримувача буде очищено.')) return;
+                if (!(await ask({ title: 'Прийняти на КСП?', text: 'Отримувача в записі буде очищено.', yes: 'Прийняти', danger: false }))) return;
                 setState('збереження…');
                 try {
                   await api('/api/item', { method: 'POST', body: { sheet: name, action: 'return', row: it.row } });
@@ -2408,7 +2307,7 @@ function ItemsView({ name, setState, focusRow, onOpen }) {
         <button
           className="act-btn act-del"
           onClick={async () => {
-            if (!confirm(`Видалити запис (рядок ${it.row})?`)) return;
+            if (!(await ask({ title: 'Видалити запис?', text: `Рядок ${it.row} у листі «${name}». Одразу після видалення його можна повернути.` }))) return;
             setState('видалення…');
             try {
               const d = await api('/api/item', { method: 'DELETE', body: { sheet: name, row: it.row } });
@@ -2523,83 +2422,13 @@ function ItemsView({ name, setState, focusRow, onOpen }) {
 
   return (
     <>
-      {/*
-        Фільтри окремим рядком над панеллю дій.
-        Статус тут був завжди, а тип і облік не фільтрувались ніяк: їх
-        винесли в чипи під назвою речі, і відібрати «усе списане» було
-        можна хіба що очима. Тепер кожна тегова колонка — свій рядок
-        значень, і поруч із кожним стоїть, скільки їх.
-      */}
-      {tagFilters.map((f) => (
-        <div className="filters" key={f.ci}>
-          <span className="filters-k">{f.label}</span>
-          {f.values.map(([v, n]) => (
-            <button type="button" key={v}
-              className={'chip' + (tagF[f.ci] === v ? ' on' : '')}
-              onClick={() => setTagF((p) => ({ ...p, [f.ci]: p[f.ci] === v ? null : v }))}>
-              {v}<b>{n}</b>
-            </button>
-          ))}
-        </div>
-      ))}
-
-      {anyFilter && (
-        <div className="filters">
-          <span className="filters-k">Відібрано</span>
-          <span className="filters-n"><b>{list.length}</b> з {items.length}</span>
-          <button className="chip is-clear" onClick={clearFilters}>скинути все</button>
-        </div>
-      )}
-
       <div className="toolbar">
-        <SearchBox value={q} onChange={setQ} placeholder="Пошук..." />
-        {/* фільтри за статусом — лише там, де статус узагалі є: у листі без
-            такої колонки шість чипів нічого не фільтрують, а місце займають */}
-        {!hideStatus && cols.status >= 0 && (
-          <div className="filters tb-chips">
-            {statusOptions.map((s) => (
-              <button type="button" key={s} className={'chip' + (chip === s ? ' on' : '')} onClick={() => setChip(chip === s ? null : s)}>
-                {s}
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="spacer" />
-        {whoIdx >= 0 && (
-          <button className={'btn btn-2 btn-group' + (group === 'who' ? ' on' : '')}
-            onClick={() => setGroup(group === 'who' ? null : 'who')}>
-            За людиною
-          </button>
-        )}
-        {whereIdx >= 0 && (
-          <button className={'btn btn-2 btn-group' + (group === 'where' ? ' on' : '')}
-            onClick={() => setGroup(group === 'where' ? null : 'where')}>
-            За місцем
-          </button>
-        )}
-        <ViewToggle mode={mode} onChange={setMode} />
-        {/* Вивантаження — не копія бази, а перелік, який комусь віддають:
-            у штаб, у сусідній підрозділ, у папери. Тому й береться те, що
-            зараз на екрані, разом із фільтром: людина спершу відбирає
-            потрібне очима, а вже потім натискає. */}
-        <button
-          className="btn btn-2"
-          title={list.length === items.length
-            ? `Зберегти файлом усі записи (${items.length})`
-            : `Зберегти файлом те, що зараз відібрано: ${list.length} з ${items.length}`}
-          onClick={() => {
-            const csv = toCsv(headers, list.map((it) => it.values), { skip: maskCols || [] });
-            download(csvName(name, todayStr()), csv);
-            toast('Вивантажено записів: ' + list.length);
-          }}
-        >
-          Експорт
-        </button>
+        <SearchBox value={q} onChange={setQ} placeholder="Пошук" />
+        <button className="btn" onClick={() => setAdding(true)}><Icon name="plus" />Додати запис</button>
         {/* партія однакових речей — лише там, де є куди писати серійник */}
         {snIdx >= 0 && (
-          <button className="act-btn bulk-open" onClick={() => setBulk(true)}>Додати кілька</button>
+          <button className="btn btn-2" onClick={() => setBulk(true)}>Додати кілька</button>
         )}
-        <button className="btn" onClick={() => setAdding(true)}>+ Додати запис</button>
       </div>
 
       {!focusRow && (
@@ -2636,6 +2465,79 @@ function ItemsView({ name, setState, focusRow, onOpen }) {
           onOpen={onOpen}
         />
       )}
+
+      {/*
+        Фільтри окремим рядком над панеллю дій.
+        Статус тут був завжди, а тип і облік не фільтрувались ніяк: їх
+        винесли в чипи під назвою речі, і відібрати «усе списане» було
+        можна хіба що очима. Тепер кожна тегова колонка — свій рядок
+        значень, і поруч із кожним стоїть, скільки їх.
+      */}
+      {tagFilters.map((f) => (
+        <div className="filters" key={f.ci}>
+          <span className="filters-k">{f.label}</span>
+          {f.values.map(([v, n]) => (
+            <button type="button" key={v}
+              className={'chip' + (tagF[f.ci] === v ? ' on' : '')}
+              onClick={() => setTagF((p) => ({ ...p, [f.ci]: p[f.ci] === v ? null : v }))}>
+              {v}<b>{n}</b>
+            </button>
+          ))}
+        </div>
+      ))}
+
+      {anyFilter && (
+        <div className="filters">
+          <span className="filters-k">Відібрано</span>
+          <span className="filters-n"><b>{list.length}</b> з {items.length}</span>
+          <button className="chip is-clear" onClick={clearFilters}>скинути все</button>
+        </div>
+      )}
+
+      {/* фільтри за статусом — лише там, де статус узагалі є: у листі без
+          такої колонки шість чипів нічого не фільтрують, а місце займають */}
+      {!hideStatus && cols.status >= 0 && (
+        <div className="filters">
+          {statusOptions.map((s) => (
+            <button type="button" key={s} className={'chip' + (chip === s ? ' on' : '')} onClick={() => setChip(chip === s ? null : s)}>
+              {s}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="toolbar tb-view">
+        {whoIdx >= 0 && (
+          <button className={'btn btn-2 btn-group' + (group === 'who' ? ' on' : '')}
+            onClick={() => setGroup(group === 'who' ? null : 'who')}>
+            За людиною
+          </button>
+        )}
+        {whereIdx >= 0 && (
+          <button className={'btn btn-2 btn-group' + (group === 'where' ? ' on' : '')}
+            onClick={() => setGroup(group === 'where' ? null : 'where')}>
+            За місцем
+          </button>
+        )}
+        <ViewToggle mode={mode} onChange={setMode} />
+        {/* Вивантаження — не копія бази, а перелік, який комусь віддають:
+            у штаб, у сусідній підрозділ, у папери. Тому й береться те, що
+            зараз на екрані, разом із фільтром: людина спершу відбирає
+            потрібне очима, а вже потім натискає. */}
+        <button
+          className="btn btn-2"
+          title={list.length === items.length
+            ? `Зберегти файлом усі записи (${items.length})`
+            : `Зберегти файлом те, що зараз відібрано: ${list.length} з ${items.length}`}
+          onClick={() => {
+            const csv = toCsv(headers, list.map((it) => it.values), { skip: maskCols || [] });
+            download(csvName(name, todayStr()), csv);
+            toast('Вивантажено записів: ' + list.length);
+          }}
+        >
+          Експорт
+        </button>
+      </div>
 
       {dupOnly && (
         <div className="scan-banner">
@@ -3050,19 +2952,22 @@ function LedgerView({ name, setState }) {
 
   useNewRecordHotkey(useCallback(() => setAdding(true), []));
 
+  const [loadErr, setLoadErr] = useState(null);
   const load = useCallback(async () => {
     setState('завантаження…');
+    setLoadErr(null);
     try {
       const d = await api('/api/ledger?sheet=' + encodeURIComponent(name));
       setItems(d.items);
       setState('синхронізовано');
     } catch (e) {
+      setLoadErr(e);
       setState('помилка: ' + e.message);
     }
   }, [name, setState]);
 
   useEffect(() => { load(); }, [load]);
-  if (!items) return <div className="loading">Завантаження…</div>;
+  if (!items) return <LoadState err={loadErr} onRetry={load} />;
 
   const list = q.trim()
     ? items.filter((it) => it.name.toLowerCase().includes(q.trim().toLowerCase()))
@@ -3085,9 +2990,9 @@ function LedgerView({ name, setState }) {
   return (
     <>
       <div className="toolbar">
-        <SearchBox value={q} onChange={setQ} placeholder="Пошук за назвою..." />
+        <SearchBox value={q} onChange={setQ} placeholder="Пошук за назвою" />
         <div className="spacer" />
-        <button className="btn" onClick={() => setAdding(true)}>+ Додати позицію</button>
+        <button className="btn" onClick={() => setAdding(true)}><Icon name="plus" />Додати позицію</button>
       </div>
 
       <Totals
@@ -3110,8 +3015,8 @@ function LedgerView({ name, setState }) {
               <div className="card-title">
                 <div className="title-line">
                   <span className="id-badge" title={'Рядок у таблиці: ' + it.row}>{it.row}</span>
-                  <input className="ghost big" type="text" defaultValue={it.name} placeholder="Найменування"
-                    onBlur={(e) => e.target.value.trim() && e.target.value !== it.name && save(it.row, 'name', e.target.value.trim())} />
+                  <NameField value={it.name} placeholder="Найменування"
+                    onDone={(v) => v.trim() && v !== it.name && save(it.row, 'name', v.trim())} />
                 </div>
               </div>
               <div style={{ textAlign: 'right', flex: '0 0 auto' }}>
@@ -3143,7 +3048,7 @@ function LedgerView({ name, setState }) {
             <div className="actions">
               <button className="act-btn act-issue" disabled={it.remainder <= 0} onClick={() => setWo(it)}>Списати</button>
               <button className="act-btn act-del" onClick={async () => {
-                if (!confirm(`Видалити позицію «${it.name}»?`)) return;
+                if (!(await ask({ title: 'Видалити позицію?', text: `«${it.name}». Одразу після видалення її можна повернути.` }))) return;
                 setState('видалення…');
                 try {
                   const d = await api('/api/ledger', { method: 'DELETE', body: { sheet: name, row: it.row } });
@@ -3613,12 +3518,15 @@ function StockView({ setState, focusId, onClearFocus, onOpen }) {
 
   useNewRecordHotkey(useCallback(() => setAdding(true), []));
 
+  const [loadErr, setLoadErr] = useState(null);
   const load = useCallback(async () => {
     setState('завантаження…');
+    setLoadErr(null);
     try {
       setData(await api('/api/stock'));
       setState('синхронізовано');
     } catch (e) {
+      setLoadErr(e);
       setState('помилка: ' + e.message);
     }
   }, [setState]);
@@ -3634,7 +3542,7 @@ function StockView({ setState, focusId, onClearFocus, onOpen }) {
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => { loadKits(); }, [loadKits]);
-  if (!data) return <div className="loading">Завантаження…</div>;
+  if (!data) return <LoadState err={loadErr} onRetry={load} />;
 
   const save = async (row, field, value, prev) => {
     if (value === prev) return;
@@ -3692,7 +3600,7 @@ function StockView({ setState, focusId, onClearFocus, onOpen }) {
   };
 
   const delKitLine = async (line) => {
-    if (!confirm(`Прибрати «${line.name}» з комплекту ${line.box}?`)) return;
+    if (!(await ask({ title: 'Прибрати з комплекту?', text: `«${line.name}», комплект ${line.box}. Повернути можна буде, лише вписавши знову.`, yes: 'Прибрати' }))) return;
     try {
       const d = await api('/api/boxes', { method: 'DELETE', body: { row: line.row } });
       setKits((p) => ({ ...p, lines: d.lines }));
@@ -3711,8 +3619,8 @@ function StockView({ setState, focusId, onClearFocus, onOpen }) {
           <div className="card-title">
             <div className="title-line">
               <span className="id-badge" title="Номер позиції">{it.id}</span>
-              <input className="ghost big" type="text" defaultValue={it.name} placeholder="Найменування"
-                onBlur={(e) => e.target.value.trim() && save(it.row, 'name', e.target.value.trim(), it.name)} />
+              <NameField value={it.name} placeholder="Найменування"
+                onDone={(v) => v.trim() && save(it.row, 'name', v.trim(), it.name)} />
             </div>
             <select
               className={'pill acct-' + (it.accounting === 'Облікове' ? 'on' : it.accounting ? 'off' : 'none')}
@@ -3826,7 +3734,7 @@ function StockView({ setState, focusId, onClearFocus, onOpen }) {
             </button>
           )}
           <button className="act-btn act-del" onClick={async () => {
-            if (!confirm(`Видалити позицію «${it.name}»?`)) return;
+            if (!(await ask({ title: 'Видалити позицію?', text: `«${it.name}». Одразу після видалення її можна повернути.` }))) return;
             setState('видалення…');
             try {
               const d = await api('/api/stock', { method: 'DELETE', body: { row: it.row } });
@@ -3889,17 +3797,17 @@ function StockView({ setState, focusId, onClearFocus, onOpen }) {
       )}
 
       <div className="toolbar">
-        <SearchBox value={q} onChange={setQ} placeholder="Пошук: назва, опис, категорія, місце..." />
+        <SearchBox value={q} onChange={setQ} placeholder="Назва, опис, категорія" />
+        <button className="btn" onClick={() => setAdding(true)}><Icon name="plus" />Додати позицію</button>
         <div className="spacer" />
         <button
-          className={'btn btn-group' + (grouped ? ' on' : '')}
+          className={'btn btn-2 btn-group' + (grouped ? ' on' : '')}
           onClick={() => setGrouped(!grouped)}
           title="Показати позиції згруповано за ящиками"
         >
           За ящиками
         </button>
         <ViewToggle mode={mode} onChange={setMode} />
-        <button className="btn btn-accept" onClick={() => setAdding(true)}>+ Додати позицію</button>
       </div>
 
       {!focusId && (
@@ -3979,7 +3887,7 @@ function StockView({ setState, focusId, onClearFocus, onOpen }) {
             { key: 'out', title: 'Списано', cls: 'col-num', render: (it) => it.writtenOff },
             {
               key: 'left', title: 'Залишок', cls: 'col-num col-strong',
-              style: (it) => ({ color: it.remainder > 0 ? 'var(--green)' : 'var(--red)' }),
+              style: (it) => ({ color: it.remainder > 0 ? 'var(--text)' : 'var(--red)' }),
               render: (it) => it.remainder,
             },
             { key: 'place', title: 'Місце', render: (it) => it.place || '—' },
@@ -4018,8 +3926,8 @@ function StockView({ setState, focusId, onClearFocus, onOpen }) {
           <div style={{ textAlign: 'center' }}>
             <img src={photoSrc(photo.src)} alt=""
               style={{ maxWidth: '96vw', maxHeight: '80vh', objectFit: 'contain' }} />
-            <div style={{ fontFamily: 'var(--mono)', marginTop: 12 }}>{photo.title}</div>
-            <button className="btn" style={{ marginTop: 12 }} onClick={() => setPhoto(null)}>Закрити</button>
+            <div className="zoom-t">{photo.title}</div>
+            <button className="btn btn-2" style={{ marginTop: 12 }} onClick={() => setPhoto(null)}>Закрити</button>
           </div>
         </div>
       )}
@@ -4291,7 +4199,7 @@ function BoxContents({ box, lines, loading, title = 'Вміст', addLabel = '+ 
           <div className="box-line-b">
             <button className="box-b" disabled={l.left <= 0} title="Взяти" aria-label="Взяти" onClick={() => onMove(l, 'take')}>−</button>
             <button className="box-b" disabled={l.taken <= 0} title="Повернути" aria-label="Повернути" onClick={() => onMove(l, 'give')}>+</button>
-            <button className="box-b box-b-x" title="Прибрати з ящика" aria-label="Прибрати з ящика" onClick={() => onDelete(l)}>×</button>
+            <button className="box-b box-b-x" title="Прибрати з ящика" aria-label="Прибрати з ящика" onClick={() => onDelete(l)}><Icon name="x" size={16} /></button>
           </div>
           {(l.accounting || l.note) && (
             <div className="box-line-m">
@@ -4326,13 +4234,16 @@ function WarehouseView({ setState, focusCode, onOpen }) {
 
   useNewRecordHotkey(useCallback(() => setAdding(true), []));
 
+  const [loadErr, setLoadErr] = useState(null);
   const load = useCallback(async () => {
     setState('завантаження…');
+    setLoadErr(null);
     try {
       const d = await api('/api/warehouse');
       setData(d);
       setState('синхронізовано');
     } catch (e) {
+      setLoadErr(e);
       setState('помилка: ' + e.message);
     }
   }, [setState]);
@@ -4358,7 +4269,7 @@ function WarehouseView({ setState, focusCode, onOpen }) {
     return () => clearTimeout(t);
   }, [data, focusCode]);
 
-  if (!data) return <div className="loading">Завантаження…</div>;
+  if (!data) return <LoadState err={loadErr} onRetry={load} />;
 
   const save = async (row, field, value, prev, code) => {
     setState('збереження…');
@@ -4399,7 +4310,7 @@ function WarehouseView({ setState, focusCode, onOpen }) {
   };
 
   const delLine = async (line) => {
-    if (!confirm(`Прибрати «${line.name}» з ящика ${line.box}?`)) return;
+    if (!(await ask({ title: 'Прибрати з ящика?', text: `«${line.name}», ящик ${line.box}. Повернути можна буде, лише вписавши знову.`, yes: 'Прибрати' }))) return;
     setState('видалення…');
     try {
       const d = await api('/api/boxes', { method: 'DELETE', body: { row: line.row } });
@@ -4426,7 +4337,7 @@ function WarehouseView({ setState, focusCode, onOpen }) {
         return;
       }
       const preview = parsed.map((x) => `• ${x.name} — ${x.total} ${x.unit}`).join('\n');
-      if (!confirm(`Створити ${parsed.length} позицій у ящику ${box.code}?\n\n${preview}`)) return;
+      if (!(await ask({ title: `Створити позицій: ${parsed.length}?`, text: `Ящик ${box.code}\n\n${preview}`, yes: 'Створити', danger: false }))) return;
       setState('створення…');
       const d = await api('/api/boxes', {
         method: 'POST', body: { action: 'import', box: box.code, text: box.contents },
@@ -4489,7 +4400,8 @@ function WarehouseView({ setState, focusCode, onOpen }) {
       )}
 
       <div className="toolbar">
-        <SearchBox value={q} onChange={setQ} placeholder="Пошук: код, назва, вміст..." />
+        <SearchBox value={q} onChange={setQ} placeholder="Код, назва, вміст" />
+        <button className="btn" onClick={() => setAdding(true)}><Icon name="plus" />Додати ящик</button>
         <div className="filters tb-chips">
           {data.priorities.map((p) => (
             <button type="button" key={p.value} className={'chip' + (chip === p.value ? ' on' : '')}
@@ -4500,7 +4412,6 @@ function WarehouseView({ setState, focusCode, onOpen }) {
         </div>
         <div className="spacer" />
         <ViewToggle mode={mode} onChange={setMode} />
-        <button className="btn" onClick={() => setAdding(true)}>+ Додати ящик</button>
       </div>
 
       {!focusCode && (
@@ -4582,8 +4493,8 @@ function WarehouseView({ setState, focusCode, onOpen }) {
                     для вузького екрана сюди просто не дістають */}
                 <div className="card-title title-line">
                   <span className="wh-code">{it.code}</span>
-                  <input className="ghost big" type="text" defaultValue={it.name} placeholder="Назва"
-                    onBlur={(e) => e.target.value !== it.name && save(it.row, 'name', e.target.value, it.name, it.code)} />
+                  <NameField value={it.name} placeholder="Назва"
+                    onDone={(v) => v !== it.name && save(it.row, 'name', v, it.name, it.code)} />
                 </div>
                 <select
                   className="pill"
@@ -4673,7 +4584,7 @@ function WarehouseView({ setState, focusCode, onOpen }) {
                   Історія
                 </button>
                 <button className="act-btn act-del" onClick={async () => {
-                  if (!confirm('Видалити ящик ' + it.code + '?')) return;
+                  if (!(await ask({ title: `Видалити ящик ${it.code}?`, text: 'Одразу після видалення його можна повернути.' }))) return;
                   setState('видалення…');
                   try {
                     const d = await api('/api/warehouse', { method: 'DELETE', body: { row: it.row } });
@@ -4712,8 +4623,8 @@ function WarehouseView({ setState, focusCode, onOpen }) {
         <div className="overlay" style={{ background: 'rgba(0,0,0,.92)' }} onClick={() => setPhoto(null)}>
           <div style={{ textAlign: 'center' }}>
             <img src={photoSrc(photo.photoUrl)} alt="" style={{ maxWidth: '96vw', maxHeight: '80vh', objectFit: 'contain' }} />
-            <div style={{ fontFamily: 'var(--mono)', marginTop: 12 }}>{photo.code} — {photo.name}</div>
-            <button className="btn" style={{ marginTop: 12 }} onClick={() => setPhoto(null)}>Закрити</button>
+            <div className="zoom-t">{photo.code} — {photo.name}</div>
+            <button className="btn btn-2" style={{ marginTop: 12 }} onClick={() => setPhoto(null)}>Закрити</button>
           </div>
         </div>
       )}
@@ -4770,7 +4681,7 @@ function QrModal({ item, onClose }) {
 
   useEffect(() => {
     import('qrcode').then((QR) => {
-      QR.toDataURL(url, { width: 260, margin: 1, color: { dark: '#12140f', light: '#ffffff' } })
+      QR.toDataURL(url, { width: 260, margin: 1, color: { dark: '#101214', light: '#ffffff' } })
         .then(setSrc).catch(() => {});
     });
   }, [url]);
@@ -4781,7 +4692,7 @@ function QrModal({ item, onClose }) {
         <h2>QR: {item.code}</h2>
         {src ? <img src={src} alt="QR" style={{ background: '#fff', padding: 12, borderRadius: 4 }} />
              : <div className="loading">Генерація…</div>}
-        <div style={{ fontFamily: 'var(--mono)', fontSize: '.7rem', color: 'var(--muted)', marginTop: 10, wordBreak: 'break-all' }}>
+        <div className="zoom-t is-q">
           {url}
         </div>
         <div className="modal-actions">
@@ -4851,19 +4762,22 @@ function LogView({ setState, initialQuery }) {
   const [q, setQ] = useState(initialQuery || '');
   const [big, setBig] = useState(null);
 
+  const [loadErr, setLoadErr] = useState(null);
   const load = useCallback(async () => {
     setState('завантаження…');
+    setLoadErr(null);
     try {
       const d = await api('/api/log');
       setEntries(d.entries);
       setState('синхронізовано');
     } catch (e) {
+      setLoadErr(e);
       setState('помилка: ' + e.message);
     }
   }, [setState]);
 
   useEffect(() => { load(); }, [load]);
-  if (!entries) return <div className="loading">Завантаження…</div>;
+  if (!entries) return <LoadState err={loadErr} onRetry={load} />;
 
   const list = q.trim()
     ? entries.filter((e) =>
@@ -4874,9 +4788,9 @@ function LogView({ setState, initialQuery }) {
   return (
     <>
       <div className="toolbar">
-        <SearchBox value={q} onChange={setQ} placeholder="Пошук у журналі: лист, дія, значення..." />
+        <SearchBox value={q} onChange={setQ} placeholder="Лист, дія, значення" />
         <div className="spacer" />
-        <button className="btn" onClick={load}>Оновити</button>
+        <button className="btn btn-2" onClick={load}>Оновити</button>
       </div>
 
       <Totals
@@ -4932,8 +4846,8 @@ function LogView({ setState, initialQuery }) {
         <div className="overlay" style={{ background: 'rgba(0,0,0,.92)' }} onClick={() => setBig(null)}>
           <div style={{ textAlign: 'center' }}>
             <img src={photoSrc(big.photo)} alt="" style={{ maxWidth: '96vw', maxHeight: '80vh', objectFit: 'contain' }} />
-            <div style={{ fontFamily: 'var(--mono)', marginTop: 12 }}>{big.action} · {big.sheet} · {big.date}</div>
-            <button className="btn" style={{ marginTop: 12 }} onClick={() => setBig(null)}>Закрити</button>
+            <div className="zoom-t">{big.action} · {big.sheet} · {big.date}</div>
+            <button className="btn btn-2" style={{ marginTop: 12 }} onClick={() => setBig(null)}>Закрити</button>
           </div>
         </div>
       )}
@@ -5111,7 +5025,7 @@ function ActModal({ kind, sheets, conditions, initialSheet, bindRow, me = '', on
               ))}
               {items.length > 1 && (
                 <button type="button" className="act-btn act-del" aria-label="Прибрати рядок"
-                  onClick={() => setItems((p) => p.filter((_, j) => j !== i))}>✕</button>
+                  onClick={() => setItems((p) => p.filter((_, j) => j !== i))} aria-label="Прибрати"><Icon name="x" /></button>
               )}
             </div>
             {it.row ? (

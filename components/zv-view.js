@@ -12,7 +12,7 @@
  */
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
-  api, Modal, SearchBox, Stat, Combo, Totals, useToast, saveFailed, plural,
+  api, LoadState, Modal, SearchBox, Stat, Combo, Totals, useToast, saveFailed, plural,
 } from './base';
 import { DatePicker } from './date-picker';
 import { kyivToday } from '../lib/calendar';
@@ -30,7 +30,7 @@ const TABS = [
   ['import', 'Імпорт'],
 ];
 
-const STATE_TONE = { ok: 'var(--green)', partial: 'var(--amber)', lost: 'var(--red)', gone: 'var(--gray)' };
+const STATE_TONE = { ok: 'var(--green)', partial: 'var(--ob-warning)', lost: 'var(--red)', gone: 'var(--gray)' };
 const CATS = ['прид', 'І', 'ІІ'];
 const PAGE = 60;
 
@@ -48,8 +48,10 @@ export function ZvView({ setState }) {
   const [data, setData] = useState(null);
   const [tab, setTab] = useState('reg');
 
+  const [loadErr, setLoadErr] = useState(null);
   const load = useCallback(async () => {
     setState('завантаження…');
+    setLoadErr(null);
     try {
       const d = await api('/api/zv');
       setData(d);
@@ -57,6 +59,7 @@ export function ZvView({ setState }) {
       // порожній реєстр — перше, що треба, це перенести файл
       if (!d.positions.length) setTab((t) => (t === 'reg' ? 'import' : t));
     } catch (e) {
+      setLoadErr(e);
       setState('помилка: ' + e.message);
     }
   }, [setState]);
@@ -77,11 +80,11 @@ export function ZvView({ setState }) {
     }
   }, [load, setState, toast]);
 
-  if (!data) return <div className="loading">Завантаження…</div>;
+  if (!data) return <LoadState err={loadErr} onRetry={load} />;
 
   return (
     <>
-      <h2 className="zv-h1">Майно служби звʼязку</h2>
+      <h2 className="sr-only">Майно служби звʼязку</h2>
       <div className="tabs zv-tabs" role="tablist" aria-label="Розділи майна звʼязку">
         {TABS.map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k}
@@ -155,7 +158,7 @@ function Register({ data, send, toast }) {
 
       <div className="toolbar">
         <div style={{ flex: '1 1 260px', minWidth: 0 }}>
-          <SearchBox value={q} onChange={setQ} placeholder="Назва, серійний номер, накладна…" />
+          <SearchBox value={q} onChange={setQ} placeholder="Назва, серійний, накладна" />
         </div>
         <button type="button" className="btn" onClick={() => setEdit({})}>Нова позиція</button>
         <button type="button" className="act-btn zv-tool"
@@ -215,7 +218,7 @@ function Register({ data, send, toast }) {
         ))}
       </div>
       {list.length > limit && (
-        <button type="button" className="btn zv-more" onClick={() => setLimit(limit + PAGE)}>
+        <button type="button" className="btn btn-2 zv-more" onClick={() => setLimit(limit + PAGE)}>
           Показати ще {Math.min(PAGE, list.length - limit)} з {list.length - limit}
         </button>
       )}
@@ -599,7 +602,7 @@ function Moves({ data }) {
     <>
       <div className="toolbar">
         <div style={{ flex: '1 1 260px', minWidth: 0 }}>
-          <SearchBox value={q} onChange={setQ} placeholder="Назва, документ, серійний номер, хто…" />
+          <SearchBox value={q} onChange={setQ} placeholder="Назва, документ, хто" />
         </div>
       </div>
       <div className="chips zv-wrap" role="group" aria-label="Дія">
@@ -613,7 +616,7 @@ function Moves({ data }) {
         {list.slice(0, limit).map((m) => <MoveLine key={m.id || m.row} m={m} showName />)}
       </ul>
       {list.length > limit && (
-        <button type="button" className="btn zv-more" onClick={() => setLimit(limit + 100)}>Показати ще</button>
+        <button type="button" className="btn btn-2 zv-more" onClick={() => setLimit(limit + 100)}>Показати ще</button>
       )}
     </>
   );

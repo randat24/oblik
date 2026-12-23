@@ -13,7 +13,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import Head from 'next/head';
 import {
-  api, ToastCtx, ToastHost, useToasts, useToast, saveFailed, } from '../components/base';
+  api, LoadState, ToastCtx, ToastHost, useToasts, useToast, saveFailed, } from '../components/base';
 import {
   CATEGORIES, categoryOf, kop, money, signed, compute, effect, eligible,
   byOrder, statusOn, archived, opTitle, balanceWord, livedOps, invariantOk, shortReport,
@@ -26,6 +26,7 @@ import { DatePicker } from '../components/date-picker';
 import { FundArchive } from '../components/fund-archive-view';
 import { FundStats } from '../components/fund-stats-view';
 import { OfflineBar } from '../components/offline-bar';
+import { Icon } from '../components/icons';
 import { BottomNav, Sheet, KindPicker, OP_KINDS, Avatar, hueOf, IcoTune } from '../components/fund-ui';
 
 const dmy = (d) => (d ? d.split('-').reverse().join('.') : '');
@@ -47,7 +48,7 @@ export default function FundPage() {
 
 function Fund() {
   const [data, setData] = useState(null);
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState(null);
   const [tab, setTab] = useState('sum');
   // шторка «Нова операція»: null — закрита, 'pick' — вибір типу, інакше — форма цього типу
   const [sheet, setSheet] = useState(null);
@@ -57,9 +58,9 @@ function Fund() {
     try {
       const d = await api('/api/fund');
       setData(d);
-      setErr('');
+      setErr(null);
     } catch (e) {
-      setErr(e.message || 'Не вдалося завантажити');
+      setErr(e);
     }
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -78,8 +79,16 @@ function Fund() {
    */
   const offline = <OfflineBar onSynced={(n) => { toast(`Надіслано відкладені записи: ${n}`); load(); }} />;
 
-  if (err) return <div className="wrap">{offline}<div className="fund-wrap"><div className="empty">{err}</div></div></div>;
-  if (!data || !state) return <div className="wrap">{offline}<div className="fund-wrap"><div className="loading">Завантаження…</div></div></div>;
+  if (!data || !state) {
+    return (
+      <div className="wrap">{offline}
+        <main className="fund-wrap">
+          <h1 className="fund-h1">Спільний фонд</h1>
+          <LoadState err={err} onRetry={() => { setErr(null); load(); }} />
+        </main>
+      </div>
+    );
+  }
 
   const { members, ops, config, canEdit } = data;
   const nameOf = (id) => (id === 'cash' ? 'Каса' : members.find((m) => m.id === id)?.name || '—');
@@ -90,14 +99,17 @@ function Fund() {
       {offline}
       <div className="fund-wrap">
         <header className="fund-head">
-          <div>
-            <h1 className="fund-h1">Спільний фонд</h1>
-            <span className="fund-legend">
-              <i className="is-neg">− винен фонду</i><i className="is-pos">+ фонд винен йому</i>
-            </span>
-          </div>
+          <span className="mobile-mark" aria-hidden="true">О</span>
+          <h1 className="fund-h1">{{ log: 'Журнал', rep: 'Звіти', people: 'Люди' }[tab] || 'Спільний фонд'}</h1>
           {!canEdit && <span className="fund-ro">тільки перегляд</span>}
         </header>
+        {(tab === 'sum' || tab === 'people') && (
+          <span className="fund-legend">
+            <i className="is-neg">− винен фонду</i><i className="is-pos">+ фонд винен йому</i>
+          </span>
+        )}
+        {/* дані вже на екрані: помилка оновлення їх не закриває, лише стає над ними */}
+        {err && <LoadState err={err} onRetry={() => { setErr(null); load(); }} />}
 
         <main className="fund-main">
           {!ok && (
@@ -219,6 +231,12 @@ function Person({ m, i, bal, max, today }) {
   );
 }
 
+/**
+ * Коментар до операції — одразу в рядку. Раніше він був лише в розгорнутій
+ * операції журналу, тож про нього ніхто не здогадувався.
+ */
+const OpNote = ({ op }) => (op?.note ? <i className="fund-opnote">{op.note}</i> : null);
+
 function Summary({ state, members, config, ops, nameOf }) {
   const toast = useToast();
   const today = todayIso();
@@ -285,7 +303,7 @@ function Summary({ state, members, config, ops, nameOf }) {
             {recent.map((op) => (
               <div className="fund-feed-i" key={op.id || op.row}>
                 <span className={'fund-mark t-' + op.type}>{OP_MARK[op.type] || '·'}</span>
-                <span className="fund-who">{opTitle(op, nameOf)}<i>{dmy(op.date)}</i></span>
+                <span className="fund-who">{opTitle(op, nameOf)}<i>{dmy(op.date)}</i><OpNote op={op} /></span>
                 <b className="fund-v">{money(op.amount)}</b>
               </div>
             ))}
@@ -445,11 +463,12 @@ function Reports({ members, ops, config, nameOf }) {
           </div>
           {!st.rows.length && <div className="empty">Операцій, що зачепили баланс, ще немає.</div>}
           {st.rows.map(({ op, delta, balance }) => (
-            <div className="fund-row" key={op.id || op.row}>
+            <div className="fund-row fund-row-n" key={op.id || op.row}>
               <span className="fund-who">{opTitle(op, nameOf)}<i>{dmy(op.date)}</i></span>
               <b className={'fund-v ' + (delta < 0 ? 'is-neg' : 'is-pos')}>
                 {signed(delta)}<small> → {signed(balance)}</small>
               </b>
+              <OpNote op={op} />
             </div>
           ))}
           <div className="fund-row">
@@ -907,6 +926,7 @@ function Journal({ ops, members, nameOf, canEdit, onDone, toast }) {
                           ? `${categoryOf(op.category).short} · ${op.payer === 'cash' ? 'з каси' : `платив ${nameOf(op.payer)}`}`
                           : op.author}
                       </i>
+                      <OpNote op={op} />
                     </span>
                     <b className={'fund-v ' + sg.cls}>{sg.pre}{money(op.amount)}</b>
                   </button>
@@ -925,7 +945,6 @@ function Journal({ ops, members, nameOf, canEdit, onDone, toast }) {
                         </div>
                       )}
                       {!!e.cash && <div className="fund-small">Каса: {signed(e.cash)}</div>}
-                      {op.note && <div className="fund-small">{op.note}</div>}
                       <div className="fund-small">Вніс: {op.author || '—'}{op.mode === 'manual' && op.type === 'expense' ? ' · склад вибрано вручну' : ''}</div>
                       {op.status === 'cancelled' && (
                         <div className="fund-small is-off-t">Скасовано: {op.cancelReason}</div>
@@ -1088,7 +1107,7 @@ function OwnerCard({ members, ops, config, canAdmin, onDone, toast }) {
         {list.map((o) => (
           <button key={o.id} type="button" disabled={!canAdmin || busy}
             className={'chip' + (picked.includes(o.id) ? ' on' : '')} onClick={() => flip(o.id)}>
-            {picked.includes(o.id) ? '✓ ' : ''}{dmy(o.date)} · {String(o.desc || categoryOf(o.category).name).slice(0, 24)} · {money(o.amount)}
+            {picked.includes(o.id) && <Icon name="ok" size={16} />}{dmy(o.date)} · {String(o.desc || categoryOf(o.category).name).slice(0, 24)} · {money(o.amount)}
           </button>
         ))}
       </div>
@@ -1198,7 +1217,7 @@ function ExcludeCard({ members, config, canEdit, onDone, toast }) {
         {byOrder(members).map((m) => (
           <button key={m.id} type="button" disabled={!canEdit || busy}
             className={'chip' + (off.includes(m.id) ? ' on' : '')} onClick={() => flip(m.id)}>
-            {off.includes(m.id) ? '✕ ' : ''}{m.name}
+            {off.includes(m.id) && <Icon name="x" size={16} />}{m.name}
           </button>
         ))}
       </div>
@@ -1225,7 +1244,7 @@ function People({ members, state, ops, config, canEdit, canCard, onDone, toast }
             const v = effect(op, members).bal[m.id];
             if (!v) continue;
             run += v;
-            lines.push({ date: op.date, what: opTitle(op, (id) => members.find((x) => x.id === id)?.name || '—'), v, run });
+            lines.push({ date: op.date, what: opTitle(op, (id) => members.find((x) => x.id === id)?.name || '—'), v, run, op });
           }
           const b = state.bal[m.id] || 0;
           const st = statusOn(m, today);
@@ -1244,9 +1263,10 @@ function People({ members, state, ops, config, canEdit, canCard, onDone, toast }
                 <summary>Як вийшов баланс</summary>
                 <div className="fund-rows">
                   {lines.map((l, k) => (
-                    <div className="fund-row" key={k}>
+                    <div className="fund-row fund-row-n" key={k}>
                       <span className="fund-who">{l.what}<i>{dmy(l.date)}</i></span>
                       <b className="fund-v">{l.v === null ? '' : signed(l.v)} <i>{signed(l.run)}</i></b>
+                      <OpNote op={l.op} />
                     </div>
                   ))}
                 </div>

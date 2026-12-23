@@ -7,7 +7,7 @@
  * будь-якому іншому розділу, тож шов між ними чистий.
  */
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { api, Modal, SearchBox, QrScanner, IconQr, parseCode, useToast } from './base';
+import { api, LoadState, Modal, SearchBox, QrScanner, IconQr, parseCode, useToast } from './base';
 
 const RESULT = { ok: 'Є', missing: 'Немає', diff: 'Розбіжність' };
 
@@ -47,8 +47,10 @@ export function AuditView({ setState }) {
   const queue = useRef([]);
   const timer = useRef(null);
 
+  const [loadErr, setLoadErr] = useState(null);
   const load = useCallback(async () => {
     setState('завантаження…');
+    setLoadErr(null);
     try {
       const d = await api('/api/audit');
       setData(d);
@@ -59,6 +61,7 @@ export function AuditView({ setState }) {
       setMarks(seen);
       setState('синхронізовано');
     } catch (e) {
+      setLoadErr(e);
       setState('помилка: ' + e.message);
     }
   }, [setState]);
@@ -93,7 +96,7 @@ export function AuditView({ setState }) {
 
   if (detail) return <AuditDetail id={detail} onBack={() => setDetail(null)} setState={setState} />;
 
-  if (!data) return <div className="loading">Завантаження…</div>;
+  if (!data) return <LoadState err={loadErr} onRetry={load} />;
 
   const mark = (item, result, fact = '', note = '') => {
     const key = `${item.sheet}#${item.row}`;
@@ -113,7 +116,7 @@ export function AuditView({ setState }) {
       <>
         <div className="toolbar">
           <div className="spacer" />
-          <button className="btn btn-accept" onClick={() => setStarting(true)}>Почати звірку</button>
+          <button className="btn" onClick={() => setStarting(true)}>Почати звірку</button>
         </div>
 
         <div className="empty-note">
@@ -205,12 +208,12 @@ export function AuditView({ setState }) {
           <span className="id-badge">{data.open.id}</span>
           <span className="badge">{data.open.scope}</span>
           <span className="audit-progress">{done} з {expected.length}</span>
-          <button className="act-btn scan-btn" onClick={() => setScan(true)} title="Сканувати QR">
-            <IconQr /> Сканувати
-          </button>
-          <button className="act-btn act-accept" onClick={() => setFinishing(true)}>Завершити</button>
+          <button className="act-btn" onClick={() => setFinishing(true)}>Завершити</button>
         </div>
         <div className="audit-track"><div className="audit-fill" style={{ width: pct + '%' }} /></div>
+        <button className="btn audit-scan" onClick={() => setScan(true)} title="Сканувати QR">
+          <IconQr /> Сканувати
+        </button>
         <div className="audit-nums">
           <span className="a-ok">Є: <b>{counts.ok}</b></span>
           <span className="a-miss">Немає: <b>{counts.missing}</b></span>
@@ -219,7 +222,7 @@ export function AuditView({ setState }) {
       </div>
 
       <div className="toolbar">
-        <SearchBox value={q} onChange={setQ} placeholder="Знайти позицію: назва, номер, S/N..." />
+        <SearchBox value={q} onChange={setQ} placeholder="Назва, номер, S/N" />
         <div className="spacer" />
         <button type="button" className={'chip' + (onlyLeft ? ' on' : '')} onClick={() => setOnlyLeft(!onlyLeft)}>
           {onlyLeft ? 'Ховати підтверджені' : 'Показувати всі'}
@@ -258,7 +261,7 @@ export function AuditView({ setState }) {
                         mark(it, Number(v) === Number(it.expected) ? RESULT.ok : RESULT.diff, v);
                       }}
                     />
-                    <button className="act-btn act-del" onClick={() => mark(it, RESULT.missing, '0')}>
+                    <button className="act-btn" onClick={() => mark(it, RESULT.missing, '0')}>
                       Немає
                     </button>
                   </div>
@@ -271,7 +274,7 @@ export function AuditView({ setState }) {
                       Є
                     </button>
                     <button
-                      className={'act-btn act-del' + (m?.result === RESULT.missing ? ' on' : '')}
+                      className={'act-btn act-miss' + (m?.result === RESULT.missing ? ' on' : '')}
                       onClick={() => mark(it, RESULT.missing)}
                     >
                       Немає
@@ -382,7 +385,8 @@ function WhyRow({ value, onPick }) {
  */
 function AuditDetail({ id, onBack, setState }) {
   const [d, setD] = useState(null);
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState(null);
+  const [turn, setTurn] = useState(0);
   const [tab, setTab] = useState('missing');
   const [q, setQ] = useState('');
 
@@ -397,20 +401,20 @@ function AuditDetail({ id, onBack, setState }) {
         setState('синхронізовано');
       } catch (e) {
         if (!alive) return;
-        setErr(e.message);
+        setErr(e);
         setState('помилка: ' + e.message);
       }
     })();
     return () => { alive = false; };
-  }, [id, setState]);
+  }, [id, setState, turn]);
 
   if (err) return (
     <>
       <div className="toolbar"><button className="act-btn" onClick={onBack}>← до списку</button></div>
-      <div className="empty">{err}</div>
+      <LoadState err={err} onRetry={() => { setErr(null); setTurn((n) => n + 1); }} />
     </>
   );
-  if (!d) return <div className="loading">Завантаження…</div>;
+  if (!d) return <LoadState />;
 
   const marks = lastMarks(d.lines);
   const a = d.audit;

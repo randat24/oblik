@@ -7,7 +7,7 @@
  */
 
 import { useState, useEffect, useMemo } from 'react';
-import { api } from './base';
+import { api, LoadState } from './base';
 import { money, signed } from '../lib/fund';
 import { OLD_PEOPLE, reconcile, toAppBalance } from '../lib/fund-archive';
 
@@ -36,15 +36,16 @@ function detailOf(r) {
 
 export function FundArchive({ members, config }) {
   const [data, setData] = useState(null);
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState(null);
+  const [turn, setTurn] = useState(0);
   const [ym, setYm] = useState('');
   const [q, setQ] = useState('');
 
   useEffect(() => {
     api('/api/fund?archive=1')
       .then((d) => setData(d.archive))
-      .catch((e) => setErr(e.message || 'Не вдалося завантажити архів'));
-  }, []);
+      .catch(setErr);
+  }, [turn]);
 
   const months = useMemo(() => {
     if (!data) return [];
@@ -54,8 +55,7 @@ export function FundArchive({ members, config }) {
 
   const rec = useMemo(() => (data ? reconcile(data.rows, data.typed) : []), [data]);
 
-  if (err) return <div className="fund-card"><div className="empty">{err}</div></div>;
-  if (!data) return <div className="fund-card"><div className="loading">Завантаження…</div></div>;
+  if (!data) return <LoadState err={err} onRetry={() => { setErr(null); setTurn((n) => n + 1); }} />;
 
   // у застосунку стартові баланси стоять у знаках застосунку, у таблиці — у старих
   const inApp = (id) => (id === 'alex'
